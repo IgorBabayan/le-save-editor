@@ -341,7 +341,38 @@ def decode_key(text: str, depth: int = 0) -> tuple[str, str, bytes]:
                 return decode_key(inner, depth + 1)
         except UnicodeDecodeError:
             pass
-    return "unknown", "DER", raw
+    return classify_der(raw), "DER", raw
+
+
+def classify_der(der: bytes) -> str:
+    """"public", "private" or "unknown" from the DER structure alone.
+
+    Needed because openssl 3.5 reads a private key even when asked for a public one (pkey -pubin), so it cannot tell
+    a private key pasted into UPDATE_PUBLIC_KEY apart.
+      SubjectPublicKeyInfo       SEQUENCE { SEQUENCE algorithm, BIT STRING }           -> public
+      RSAPublicKey (PKCS#1)      SEQUENCE { INTEGER n, INTEGER e }                     -> public
+      PrivateKeyInfo (PKCS#8)    SEQUENCE { INTEGER version, SEQUENCE, OCTET STRING }  -> private
+      EncryptedPrivateKeyInfo    SEQUENCE { SEQUENCE algorithm, OCTET STRING }         -> private
+      RSAPrivateKey (PKCS#1)     SEQUENCE { INTEGER 0, INTEGER n, ... 9 integers }     -> private
+      ECPrivateKey (SEC1)        SEQUENCE { INTEGER 1, OCTET STRING, ... }             -> private
+    """
+    try:
+        tag, body, end = der_read(der)
+        if tag != 0x30 or end != len(der):
+            return "unknown"
+        tags = [item_tag for item_tag, _ in der_items(body)]
+    except (ValueError, IndexError):
+        return "unknown"
+
+    if tags[:2] == [0x30, 0x03]:
+        return "public"
+    if tags[:2] == [0x30, 0x04]:
+        return "private"
+    if tags == [0x02, 0x02]:
+        return "public"
+    if tags[:1] == [0x02] and len(tags) >= 3:
+        return "private"
+    return "unknown"
 
 
 def describe(text: str | None, private: bool) -> str:

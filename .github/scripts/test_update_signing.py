@@ -224,6 +224,32 @@ class UpdateSigningTests(unittest.TestCase):
         err = self.assert_error("my-very-secret-value!", self.ec_public.decode(), "UPDATE_SIGNING_KEY")
         self.assertNotIn("my-very-secret", err)
 
+    def test_classify_der(self) -> None:
+        der = {
+            "spki": openssl("pkey", "-pubin", "-outform", "DER", data=self.ec_public),
+            "rsa_pkcs1_public": openssl("rsa", "-RSAPublicKey_out", "-outform", "DER", data=self.rsa),
+            "pkcs8": openssl("pkey", "-outform", "DER", data=self.ec),
+            "rsa_pkcs1_private": openssl("rsa", "-traditional", "-outform", "DER", data=self.rsa),
+            "sec1": openssl("ec", "-outform", "DER", data=self.ec),
+            "encrypted": openssl("pkcs8", "-topk8", "-v2", "aes256", "-passout", "pass:x", "-outform", "DER",
+                                 data=self.ec),
+        }
+        expected = {"spki": "public", "rsa_pkcs1_public": "public", "pkcs8": "private",
+                    "rsa_pkcs1_private": "private", "sec1": "private", "encrypted": "private"}
+        for name, kind in expected.items():
+            self.assertEqual(kind, us.classify_der(der[name]), name)
+        self.assertEqual("unknown", us.classify_der(b"hello"))
+        self.assertEqual("unknown", us.classify_der(der["spki"] + b"\x00"))
+        self.assertEqual("unknown", us.classify_der(b"\x30\x00"))
+
+    def test_private_der_in_the_public_secret_is_refused_in_every_encoding(self) -> None:
+        for command in (("pkey",), ("rsa", "-traditional"), ("ec",)):
+            source = self.rsa if command[0] == "rsa" else self.ec
+            der = openssl(*command, "-outform", "DER", data=source)
+            private = source.decode()
+            for text in (base64.b64encode(der).decode(), der.hex()):
+                self.assert_error(private, text, "UPDATE_PUBLIC_KEY holds a private key")
+
     def test_describe_public_key(self) -> None:
         def spki(pem: bytes) -> bytes:
             return openssl("pkey", "-pubin", "-outform", "DER", data=pem)
