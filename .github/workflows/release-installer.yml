@@ -106,7 +106,9 @@ jobs:
         id: keys
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-          UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY }}
+          # The public key is not secret: a repository variable works as well as a secret.
+          UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY || vars.UPDATE_PUBLIC_KEY }}
+          PR_FROM_FORK: ${{ github.event.pull_request.head.repo.fork }}
         run: |
           python3 .github/scripts/update_signing.py check
           echo "public-key=$(python3 .github/scripts/update_signing.py public-key --hex)" >> "$GITHUB_OUTPUT"
@@ -384,7 +386,9 @@ jobs:
       - name: Sign packages
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-          UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY }}
+          # The public key is not secret: a repository variable works as well as a secret.
+          UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY || vars.UPDATE_PUBLIC_KEY }}
+          PR_FROM_FORK: ${{ github.event.pull_request.head.repo.fork }}
         run: |
           shopt -s nullglob
           python3 .github/scripts/update_signing.py sign dist/*

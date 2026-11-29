@@ -194,9 +194,24 @@ class UpdateSigningTests(unittest.TestCase):
     # ----- rejected keys and clear messages -----
 
     def test_missing_secrets(self) -> None:
-        self.assert_error(self.ec.decode(), None, "UPDATE_PUBLIC_KEY is not set")
-        self.assert_error(self.ec.decode(), "   ", "UPDATE_PUBLIC_KEY is not set")
-        self.assert_error(None, self.ec_public.decode(), "UPDATE_SIGNING_KEY is not set")
+        self.assert_error(self.ec.decode(), None, "UPDATE_PUBLIC_KEY is empty in this run")
+        self.assert_error(self.ec.decode(), "   ", "UPDATE_PUBLIC_KEY is empty in this run")
+        self.assert_error(None, self.ec_public.decode(), "UPDATE_SIGNING_KEY is empty in this run")
+
+    def test_missing_secrets_are_reported_together(self) -> None:
+        err = self.assert_error(None, "", "UPDATE_PUBLIC_KEY and UPDATE_SIGNING_KEY are empty in this run")
+        self.assertIn("Variables tab", err)
+        self.assertNotIn("fork", err)
+
+    def test_missing_secrets_explain_fork_pull_requests(self) -> None:
+        with mock.patch.dict(os.environ, {"PR_FROM_FORK": "true"}):
+            err = self.assert_error(None, None, "empty in this run")
+        self.assertIn("pull request from a fork", err)
+
+    def test_public_key_command_reports_a_missing_key(self) -> None:
+        code, _, err = self.run_main(None, None, "public-key")
+        self.assertEqual(1, code)
+        self.assertIn("UPDATE_PUBLIC_KEY is empty in this run", err)
 
     def test_swapped_secrets(self) -> None:
         self.assert_error(self.ec_public.decode(), self.ec.decode(), "UPDATE_PUBLIC_KEY holds a private key")
