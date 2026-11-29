@@ -413,8 +413,7 @@ class OpenSsl:
         """Writes the key as PEM and returns its path."""
         name = PRIVATE_SECRET if private else PUBLIC_SECRET
         if text is None or not text.strip():
-            raise KeyError_(f"{name} is not set. Add it under Settings -> Secrets and variables -> Actions -> "
-                            "Repository secrets (environment and Dependabot secrets are not visible to this workflow)")
+            raise KeyError_(missing_message([name]))
         try:
             kind, form, data = decode_key(text)
         except KeyError_ as error:
@@ -476,7 +475,29 @@ class OpenSsl:
             raise KeyError_(f"unsupported key type ({kind}); use RSA (2048+ bits) or ECDSA P-256/P-384/P-521")
 
 
+def missing_message(names: list[str]) -> str:
+    """Why secrets are empty in a run, with the usual causes."""
+    listed = " and ".join(names)
+    verb = "are" if len(names) > 1 else "is"
+    message = (f"{listed} {verb} empty in this run. Add {'them' if len(names) > 1 else 'it'} under Settings -> "
+               "Secrets and variables -> Actions -> Secrets tab -> Repository secrets, with exactly this name "
+               f"({PUBLIC_SECRET} may also be a repository variable on the Variables tab). "
+               "Environment and Dependabot secrets are not visible to this workflow")
+    if os.environ.get("PR_FROM_FORK", "").lower() == "true":
+        message += ". This run is for a pull request from a fork: GitHub never gives secrets to those runs; " \
+                   "merge from a branch of this repository or use \"Run workflow\" on the Actions tab"
+    return message
+
+
+def check_present(*names: str) -> None:
+    """Reports every empty secret at once instead of one per run."""
+    missing = [name for name in names if not (os.environ.get(name) or "").strip()]
+    if missing:
+        raise KeyError_(missing_message(missing))
+
+
 def load_pair(ssl: OpenSsl) -> tuple[str, str]:
+    check_present(PUBLIC_SECRET, PRIVATE_SECRET)
     public = ssl.load(os.environ.get(PUBLIC_SECRET), private=False)
     ssl.check_algorithm(public)
     private = ssl.load(os.environ.get(PRIVATE_SECRET), private=True)
