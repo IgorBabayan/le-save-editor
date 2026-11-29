@@ -39,6 +39,15 @@
     </ItemGroup>
 
     <!--
+        Public key for the auto-updater's signature check (Services/Updates/UpdateSignatureVerifier.cs).
+        Release builds pass it as base64 DER: -p:UpdatePublicKey=... (UPDATE_PUBLIC_KEY secret, see
+        .github/workflows/release-installer.yml). Builds without it skip the signature check.
+    -->
+    <ItemGroup Condition="'$(UpdatePublicKey)' != ''">
+      <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />
+    </ItemGroup>
+
+    <!--
         LE.SaveEditor.DB runs as a separate, hidden process from Tools/LE.SaveEditor.DB (see Services/GameData/DatabaseGenerator.cs).
         Its own folder keeps its dependencies (EF Core, SkiaSharp) apart from the editor's.
         Local builds copy its build output there; releases publish it there (.github/workflows/*.yml).

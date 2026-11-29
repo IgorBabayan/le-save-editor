@@ -5,7 +5,11 @@ name: Release - Windows, Linux and macOS
 #   - Windows x64: Inno Setup installer (the in-app auto-updater downloads this one),
 #   - Linux x64:   .tar.gz archive,
 #   - macOS:       LE Save Editor.app in a .zip, for Apple silicon (arm64) and Intel (x64),
-# then publishes one GitHub Release (shown in the "Releases" panel of the repo page) with every package attached.
+# then signs every package (<package>.sig, .github/scripts/update-signing.sh) and publishes one GitHub Release
+# (shown in the "Releases" panel of the repo page) with every package and signature attached.
+# Signing uses the UPDATE_SIGNING_KEY and UPDATE_PUBLIC_KEY repository secrets; the Windows build embeds the public
+# key, and its auto-updater installs only installers whose signature verifies. The run fails if the keys are missing,
+# invalid or do not belong together.
 # Every build (merged PR or manual run) starts only after the unit tests (LE.SaveEditor.Tests) have passed.
 # The newest run is marked as "Latest".
 on:
@@ -80,6 +84,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
+      # Fails fast, before any package is built, when the signing secrets are missing or wrong.
+      - name: Check update signing keys
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY }}
+        run: bash .github/scripts/update-signing.sh check
+
       - name: Compute version
         id: version
         shell: bash
@@ -109,6 +120,15 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # The auto-updater checks every downloaded installer against this key (Services/Updates/UpdateSignatureVerifier.cs).
+      - name: Read update public key
+        shell: bash
+        env:
+          UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY }}
+        run: |
+          key=$(bash .github/scripts/update-signing.sh public-key)
+          echo "UPDATE_PUBLIC_KEY_DER=$key" >> "$GITHUB_ENV"
+
       - name: Publish editor (self-contained)
         run: >
           dotnet publish ${{ env.PROJECT }}
@@ -117,6 +137,7 @@ jobs:
           --self-contained true
           -p:Version=${{ env.VERSION }}
           -p:DebugType=none
+          -p:UpdatePublicKey=${{ env.UPDATE_PUBLIC_KEY_DER }}
           -o publish
 
       # The editor starts the database generator from Tools\LE.SaveEditor.DB (title bar database button).
@@ -323,12 +344,30 @@ jobs:
     needs: [version, windows, linux, macos]
     runs-on: ubuntu-latest
     steps:
+      # Only the signing script is needed here.
+      - name: Checkout signing script
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
       - name: Download packages
         uses: actions/download-artifact@v4
         with:
           pattern: package-*
           path: dist
           merge-multiple: true
+
+      # <package>.sig next to every package: the Windows auto-updater requires the installer's one.
+      - name: Sign packages
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY }}
+        run: |
+          shopt -s nullglob
+          bash .github/scripts/update-signing.sh sign dist/*
+          ls -l dist
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -344,6 +383,8 @@ jobs:
             - **Linux x64**: `*-linux-x64.tar.gz` — extract and run `LE.SaveEditor/LE.SaveEditor`.
             - **macOS**: `*-osx-arm64.zip` (Apple silicon) or `*-osx-x64.zip` (Intel) — unzip, then right-click
               *LE Save Editor.app* → Open the first time (the app is not notarized).
+            - **Signatures**: every package has a `.sig` file (SHA-256, signed with the update key). Check one with
+              `openssl dgst -sha256 -verify update-public.pem -signature <package>.sig <package>`.
           generate_release_notes: true
           make_latest: true
           files: dist/*

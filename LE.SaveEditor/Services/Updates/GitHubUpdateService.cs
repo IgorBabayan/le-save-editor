@@ -13,6 +13,10 @@ namespace LE.SaveEditor.Services.Updates;
 /// Uses the latest published GitHub Release of <c>IgorBabayan/le-save-editor</c>
 /// (created by <c>.github/workflows/release-installer.yml</c>) as the update source.
 /// </summary>
+/// <remarks>
+/// Release builds carry the update public key (<see cref="UpdateSignatureVerifier"/>); they install only installers
+/// whose <c>.sig</c> asset verifies against it. Builds without the key fall back to the size and SHA-256 checks.
+/// </remarks>
 public sealed class GitHubUpdateService : IUpdateService, IDisposable
 {
     private const string Owner = "IgorBabayan";
@@ -30,20 +34,84 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
-    private static readonly string DownloadFolder =
+    private static readonly string DefaultDownloadFolder =
         Path.Combine(Path.GetTempPath(), "LE.SaveEditor", "Updates");
 
+    private const int BufferSize = 81920;
+
     private readonly HttpClient _http;
+    private readonly string _downloadFolder;
+    private readonly UpdateSignatureVerifier? _verifier;
+
+    /// <summary>
+    /// True when this build carries an update public key: an installer is then installed only with a valid signature,
+    /// even if the key turned out to be unreadable (<see cref="_verifier"/> is <c>null</c> then and every update fails).
+    /// </summary>
+    private readonly bool _requireSignature;
 
     public GitHubUpdateService()
+        : this(
+            new SocketsHttpHandler(),
+            Normalize(Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0)),
+            // Only the Windows installer can update in place; Linux and macOS builds are updated by hand.
+            OperatingSystem.IsWindows() && File.Exists(Path.Combine(AppContext.BaseDirectory, UninstallerFileName)),
+            DefaultDownloadFolder,
+            UpdateSignatureVerifier.GetEmbeddedPublicKey(typeof(GitHubUpdateService).Assembly))
     {
-        var version = Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0);
-        CurrentVersion = Normalize(version);
-        // Only the Windows installer can update in place; Linux and macOS builds are updated by hand.
-        IsInstalled = OperatingSystem.IsWindows() && File.Exists(Path.Combine(AppContext.BaseDirectory, UninstallerFileName));
+    }
+
+    /// <summary>Creates the service with explicit dependencies (tests).</summary>
+    /// <param name="handler">HTTP handler; disposed with the service.</param>
+    /// <param name="currentVersion">Version of the running application.</param>
+    /// <param name="isInstalled">Whether the app may update itself.</param>
+    /// <param name="downloadFolder">Folder for downloaded installers.</param>
+    /// <param name="verifier">Signature verifier (disposed with the service), or <c>null</c> to skip signature checks.</param>
+    public GitHubUpdateService(
+        HttpMessageHandler handler,
+        Version currentVersion,
+        bool isInstalled,
+        string downloadFolder,
+        UpdateSignatureVerifier? verifier)
+        : this(handler, currentVersion, isInstalled, downloadFolder, verifier, requireSignature: verifier is not null)
+    {
+    }
+
+    private GitHubUpdateService(
+        HttpMessageHandler handler,
+        Version currentVersion,
+        bool isInstalled,
+        string downloadFolder,
+        string? embeddedPublicKey)
+        : this(
+            handler,
+            currentVersion,
+            isInstalled,
+            downloadFolder,
+            UpdateSignatureVerifier.TryCreate(embeddedPublicKey, out var verifier) ? verifier : null,
+            requireSignature: embeddedPublicKey is not null)
+    {
+    }
+
+    private GitHubUpdateService(
+        HttpMessageHandler handler,
+        Version currentVersion,
+        bool isInstalled,
+        string downloadFolder,
+        UpdateSignatureVerifier? verifier,
+        bool requireSignature)
+    {
+        ArgumentNullException.ThrowIfNull(handler);
+        ArgumentNullException.ThrowIfNull(currentVersion);
+        ArgumentException.ThrowIfNullOrWhiteSpace(downloadFolder);
+
+        CurrentVersion = Normalize(currentVersion);
+        IsInstalled = isInstalled;
+        _downloadFolder = downloadFolder;
+        _verifier = verifier;
+        _requireSignature = requireSignature;
 
         // Timeouts are controlled per call with cancellation tokens (downloads may take a while).
-        _http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+        _http = new HttpClient(handler, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan };
         // GitHub rejects API requests without a User-Agent.
         _http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("LE.SaveEditor", CurrentVersion.ToString()));
     }
@@ -82,13 +150,19 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
 
         Uri.TryCreate(release.HtmlUrl, UriKind.Absolute, out var pageUrl);
 
+        var signature = SelectSignature(release.Assets!, asset.Name!);
+        Uri? signatureUrl = null;
+        if (signature is not null)
+            Uri.TryCreate(signature.BrowserDownloadUrl, UriKind.Absolute, out signatureUrl);
+
         return new UpdateInfo(
             latest,
             Path.GetFileName(asset.Name!),
             downloadUrl,
             asset.Size,
             ParseSha256(asset.Digest),
-            pageUrl);
+            pageUrl,
+            signatureUrl);
     }
 
     public async Task<string> DownloadAsync(
@@ -98,12 +172,19 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
     {
         ArgumentNullException.ThrowIfNull(update);
 
-        Directory.CreateDirectory(DownloadFolder);
-        var targetPath = Path.Combine(DownloadFolder, update.InstallerName);
+        // The signature is tiny: fetching it first rejects an unsigned release before the large download starts.
+        var signature = await DownloadSignatureAsync(update, cancellationToken).ConfigureAwait(false);
+
+        Directory.CreateDirectory(_downloadFolder);
+        var targetPath = Path.Combine(_downloadFolder, update.InstallerName);
         var partialPath = targetPath + ".part";
 
         try
         {
+            // Hashed while it is written, so the installer is read only once for the SHA-256 and signature checks.
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            long received = 0;
+
             using (var response = await _http
                        .GetAsync(update.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                        .ConfigureAwait(false))
@@ -113,22 +194,22 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
                 var total = response.Content.Headers.ContentLength ?? update.InstallerSize;
                 await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
                 await using var target = new FileStream(
-                    partialPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                    partialPath, FileMode.Create, FileAccess.Write, FileShare.None, BufferSize, useAsync: true);
 
-                var buffer = new byte[81920];
-                long received = 0;
+                var buffer = new byte[BufferSize];
                 int read;
                 progress?.Report(new DownloadProgress(0, total));
 
                 while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
                 {
                     await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    hash.AppendData(buffer, 0, read);
                     received += read;
                     progress?.Report(new DownloadProgress(received, total));
                 }
             }
 
-            await VerifyAsync(partialPath, update, cancellationToken).ConfigureAwait(false);
+            Verify(update, received, hash.GetHashAndReset(), signature);
 
             File.Move(partialPath, targetPath, overwrite: true);
             return targetPath;
@@ -144,7 +225,7 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(installerPath);
 
-        var logPath = Path.Combine(DownloadFolder, "install.log");
+        var logPath = Path.Combine(_downloadFolder, "install.log");
 
         // /VERYSILENT              no wizard and no progress window
         // /CLOSEAPPLICATIONS       close this app if it is still running when files are replaced
@@ -156,7 +237,7 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
             Arguments = $"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NORESTARTAPPLICATIONS /RELAUNCH=1 /LOG=\"{logPath}\"",
             // Shell execute lets Windows show the UAC prompt if the app was installed for all users.
             UseShellExecute = true,
-            WorkingDirectory = DownloadFolder
+            WorkingDirectory = _downloadFolder
         });
     }
 
@@ -164,8 +245,8 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
     {
         try
         {
-            if (Directory.Exists(DownloadFolder))
-                Directory.Delete(DownloadFolder, recursive: true);
+            if (Directory.Exists(_downloadFolder))
+                Directory.Delete(_downloadFolder, recursive: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -174,23 +255,61 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
         }
     }
 
-    public void Dispose() => _http.Dispose();
-
-    private static async Task VerifyAsync(string path, UpdateInfo update, CancellationToken cancellationToken)
+    public void Dispose()
     {
-        var length = new FileInfo(path).Length;
+        _http.Dispose();
+        _verifier?.Dispose();
+    }
+
+    /// <summary>
+    /// Downloads the installer's signature when this build requires one; <c>null</c> when signatures are not checked.
+    /// </summary>
+    private async Task<byte[]?> DownloadSignatureAsync(UpdateInfo update, CancellationToken cancellationToken)
+    {
+        if (!_requireSignature)
+            return null;
+
+        if (_verifier is null)
+            throw new InvalidDataException(
+                "The update key built into this version is invalid. Download the new version from the release page.");
+
+        if (update.SignatureUrl is null)
+            throw new InvalidDataException("The new version is not signed, so it was not installed.");
+
+        using var response = await _http
+            .GetAsync(update.SignatureUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+
+        if (response.Content.Headers.ContentLength > UpdateSignatureVerifier.MaxSignatureLength)
+            throw new InvalidDataException("The signature of the new version is too large.");
+
+        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        // One byte more than allowed tells an oversized signature apart from one of exactly the maximum length.
+        var buffer = new byte[UpdateSignatureVerifier.MaxSignatureLength + 1];
+        var length = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (length == 0)
+            throw new InvalidDataException("The signature of the new version is empty.");
+        if (length > UpdateSignatureVerifier.MaxSignatureLength)
+            throw new InvalidDataException("The signature of the new version is too large.");
+
+        return buffer[..length];
+    }
+
+    private void Verify(UpdateInfo update, long length, byte[] sha256, byte[]? signature)
+    {
         if (update.InstallerSize > 0 && length != update.InstallerSize)
             throw new InvalidDataException(
                 $"Downloaded installer has {length} bytes, expected {update.InstallerSize}.");
 
-        if (update.InstallerSha256 is null)
-            return;
-
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
-        var hash = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false));
-
-        if (!string.Equals(hash, update.InstallerSha256, StringComparison.OrdinalIgnoreCase))
+        if (update.InstallerSha256 is not null
+            && !string.Equals(Convert.ToHexStringLower(sha256), update.InstallerSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Downloaded installer failed the SHA-256 check.");
+
+        if (signature is not null && !_verifier!.VerifySha256(sha256, signature))
+            throw new InvalidDataException("Downloaded installer failed the signature check.");
     }
 
     private static AssetDto? SelectInstaller(IReadOnlyList<AssetDto>? assets)
@@ -204,6 +323,13 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
 
         return installers.FirstOrDefault(a => a.Name!.StartsWith(InstallerPrefix, StringComparison.OrdinalIgnoreCase))
                ?? (installers.Count == 1 ? installers[0] : null);
+    }
+
+    /// <summary>The <c>&lt;installer&gt;.sig</c> asset published next to the installer, if any.</summary>
+    private static AssetDto? SelectSignature(IReadOnlyList<AssetDto> assets, string installerName)
+    {
+        var name = installerName + UpdateSignatureVerifier.SignatureExtension;
+        return assets.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
     }
 
     private static bool TryParseVersion(string? tag, out Version version)
