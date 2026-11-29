@@ -5,7 +5,7 @@ name: Release - Windows, Linux and macOS
 #   - Windows x64: Inno Setup installer (the in-app auto-updater downloads this one),
 #   - Linux x64:   .tar.gz archive,
 #   - macOS:       LE Save Editor.app in a .zip, for Apple silicon (arm64) and Intel (x64),
-# then signs every package (<package>.sig, .github/scripts/update-signing.sh) and publishes one GitHub Release
+# then signs every package (<package>.sig, .github/scripts/update_signing.py) and publishes one GitHub Release
 # (shown in the "Releases" panel of the repo page) with every package and signature attached.
 # Signing uses the UPDATE_SIGNING_KEY and UPDATE_PUBLIC_KEY repository secrets; the Windows build embeds the public
 # key, and its auto-updater installs only installers whose signature verifies. The run fails if the keys are missing,
@@ -56,6 +56,10 @@ jobs:
       - name: Restore solution
         run: dotnet restore ${{ env.SOLUTION }}
 
+      # The release signing script (.github/scripts/update_signing.py) is tested like the app.
+      - name: Test signing script
+        run: python3 -m unittest discover -s .github/scripts -p "test_*.py" -v
+
       - name: Run tests
         run: >
           dotnet test ${{ env.TEST_PROJECT }}
@@ -78,6 +82,9 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
+      # Hex DER of UPDATE_PUBLIC_KEY (public, so it may be passed between jobs; hex so it never equals the secret
+      # text, which GitHub would refuse to pass on).
+      update-public-key: ${{ steps.keys.outputs.public-key }}
     steps:
       - name: Checkout merged commit
         uses: actions/checkout@v4
@@ -86,10 +93,13 @@ jobs:
 
       # Fails fast, before any package is built, when the signing secrets are missing or wrong.
       - name: Check update signing keys
+        id: keys
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY }}
-        run: bash .github/scripts/update-signing.sh check
+        run: |
+          python3 .github/scripts/update_signing.py check
+          echo "public-key=$(python3 .github/scripts/update_signing.py public-key --hex)" >> "$GITHUB_OUTPUT"
 
       - name: Compute version
         id: version
@@ -122,12 +132,13 @@ jobs:
 
       # The auto-updater checks every downloaded installer against this key (Services/Updates/UpdateSignatureVerifier.cs).
       - name: Read update public key
-        shell: bash
+        shell: pwsh
         env:
-          UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY }}
+          KEY_HEX: ${{ needs.version.outputs.update-public-key }}
         run: |
-          key=$(bash .github/scripts/update-signing.sh public-key)
-          echo "UPDATE_PUBLIC_KEY_DER=$key" >> "$GITHUB_ENV"
+          if (-not $env:KEY_HEX) { Write-Output "::error title=update signing::The version job passed no public key."; exit 1 }
+          $key = [Convert]::ToBase64String([Convert]::FromHexString($env:KEY_HEX))
+          "UPDATE_PUBLIC_KEY_DER=$key" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Publish editor (self-contained)
         run: >
@@ -366,7 +377,7 @@ jobs:
           UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY }}
         run: |
           shopt -s nullglob
-          bash .github/scripts/update-signing.sh sign dist/*
+          python3 .github/scripts/update_signing.py sign dist/*
           ls -l dist
 
       - name: Publish GitHub Release

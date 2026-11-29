@@ -9,7 +9,7 @@ namespace LE.SaveEditor.Tests.Updates;
 
 public class UpdateSignatureVerifierTests
 {
-    // Vectors made with openssl exactly as .github/scripts/update-signing.sh signs:
+    // Vectors made with openssl exactly as .github/scripts/update_signing.py signs:
     //   printf 'LE Save Editor update' > data.bin
     //   openssl dgst -sha256 -sign <key>.pem -out <key>.sig data.bin
     internal static readonly byte[] SignedData = Encoding.ASCII.GetBytes("LE Save Editor update");

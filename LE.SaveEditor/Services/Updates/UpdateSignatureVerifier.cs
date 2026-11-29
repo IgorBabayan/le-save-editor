@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 namespace LE.SaveEditor.Services.Updates;
 
 /// <summary>
-/// Checks the signatures that <c>.github/scripts/update-signing.sh</c> writes next to every release package
+/// Checks the signatures that <c>.github/scripts/update_signing.py</c> writes next to every release package
 /// (<c>&lt;package&gt;.sig</c>: <c>openssl dgst -sha256 -sign</c> over the package, made with the
 /// <c>UPDATE_SIGNING_KEY</c> secret).
 /// </summary>
