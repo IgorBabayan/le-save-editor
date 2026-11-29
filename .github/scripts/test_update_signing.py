@@ -7,7 +7,6 @@ import contextlib
 import io
 import json
 import os
-import re
 import subprocess
 import tempfile
 import unittest
@@ -30,22 +29,19 @@ def b64(value: int) -> str:
 
 
 def rsa_numbers(pem: bytes) -> dict[str, int]:
-    text = openssl("pkey", "-noout", "-text", data=pem).decode()
-    names = {"modulus": "n", "privateExponent": "d", "prime1": "p", "prime2": "q",
-             "exponent1": "dp", "exponent2": "dq", "coefficient": "qi"}
-    numbers = {}
-    for name, short in names.items():
-        block = re.search(rf"^{name}:\n((?:\s+[0-9a-f:]+\n)+)", text, re.M).group(1)
-        numbers[short] = int(re.sub(r"[\s:]", "", block), 16)
-    numbers["e"] = int(re.search(r"publicExponent: (\d+)", text).group(1))
-    return numbers
+    """Numbers of an RSA private key, read from its PKCS#1 DER (independent of openssl's -text wording)."""
+    der = openssl("rsa", "-traditional", "-outform", "DER", data=pem)
+    values = [int.from_bytes(v, "big") for _, v in us.der_items(us.der_read(der)[1])]
+    return dict(zip(("version", "n", "e", "d", "p", "q", "dp", "dq", "qi"), values))
 
 
 def ec_numbers(pem: bytes) -> tuple[int, bytes]:
-    text = openssl("pkey", "-noout", "-text", data=pem).decode()
-    priv = re.search(r"^priv:\n((?:\s+[0-9a-f:]+\n)+)", text, re.M).group(1)
-    pub = re.search(r"^pub:\n((?:\s+[0-9a-f:]+\n)+)", text, re.M).group(1)
-    return int(re.sub(r"[\s:]", "", priv), 16), bytes.fromhex(re.sub(r"[\s:]", "", pub))
+    """(private scalar, uncompressed public point) of an EC private key, read from its SEC1 DER."""
+    der = openssl("ec", "-outform", "DER", data=pem)
+    items = us.der_items(us.der_read(der)[1])
+    d = int.from_bytes(items[1][1], "big")
+    public = next(v for tag, v in items if tag == 0xA1)
+    return d, us.der_read(public)[1][1:]
 
 
 class UpdateSigningTests(unittest.TestCase):
@@ -90,7 +86,7 @@ class UpdateSigningTests(unittest.TestCase):
         self.assert_valid(self.rsa.decode(), self.rsa_public.decode())
 
     def test_traditional_pem_keys(self) -> None:
-        ec_traditional = openssl("ec", "-in", "/dev/stdin", data=self.ec).decode()
+        ec_traditional = openssl("ec", data=self.ec).decode()
         rsa_traditional = openssl("rsa", "-traditional", data=self.rsa).decode()
         rsa_pkcs1_public = openssl("rsa", "-RSAPublicKey_out", data=self.rsa).decode()
         self.assertIn("EC PRIVATE KEY", ec_traditional)
@@ -227,6 +223,26 @@ class UpdateSigningTests(unittest.TestCase):
         self.assertIn("11 characters", err)
         err = self.assert_error("my-very-secret-value!", self.ec_public.decode(), "UPDATE_SIGNING_KEY")
         self.assertNotIn("my-very-secret", err)
+
+    def test_describe_public_key(self) -> None:
+        def spki(pem: bytes) -> bytes:
+            return openssl("pkey", "-pubin", "-outform", "DER", data=pem)
+
+        self.assertEqual(("EC", "P-256"), us.describe_public_key(spki(self.ec_public)))
+        self.assertEqual(("RSA", 2048), us.describe_public_key(spki(self.rsa_public)))
+        p384 = openssl("genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-384")
+        self.assertEqual(("EC", "P-384"), us.describe_public_key(spki(openssl("pkey", "-pubout", data=p384))))
+        ed = openssl("genpkey", "-algorithm", "ED25519")
+        self.assertEqual(("Ed25519", ""), us.describe_public_key(spki(openssl("pkey", "-pubout", data=ed))))
+        with self.assertRaises(ValueError):
+            us.describe_public_key(b"\x30\x05\x01")
+
+    def test_der_encoding_round_trips(self) -> None:
+        for value in (0, 1, 127, 128, 255, 256, 2 ** 2048 - 1):
+            tag, raw, _ = us.der_read(us._integer(value))
+            self.assertEqual((0x02, value), (tag, int.from_bytes(raw, "big")))
+        self.assertEqual(us.CURVES["P-256"][0], us.der_oid(us.der_read(us._oid(us.CURVES["P-256"][0]))[1]))
+        self.assertEqual(b"x" * 300, us.der_read(us._tlv(0x04, b"x" * 300))[1])
 
     def test_unknown_command(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()):

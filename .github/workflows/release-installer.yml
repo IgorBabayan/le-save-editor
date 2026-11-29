@@ -57,8 +57,18 @@ jobs:
         run: dotnet restore ${{ env.SOLUTION }}
 
       # The release signing script (.github/scripts/update_signing.py) is tested like the app.
+      # Every failing test is also written as an annotation (readable on the run page without opening the log).
       - name: Test signing script
-        run: python3 -m unittest discover -s .github/scripts -p "test_*.py" -v
+        run: |
+          openssl version
+          python3 --version
+          if python3 -m unittest discover -s .github/scripts -p "test_*.py" -v 2> unittest.log; then
+            cat unittest.log
+            exit 0
+          fi
+          cat unittest.log
+          python3 .github/scripts/annotate_unittest.py unittest.log
+          exit 1
 
       - name: Run tests
         run: >

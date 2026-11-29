@@ -125,6 +125,62 @@ def ec_private_der(curve: str, d: int, point: bytes | None) -> bytes:
     return _sequence(*items)
 
 
+# ===== DER decoding (to inspect keys without depending on openssl's -text wording) =====
+
+def der_read(data: bytes, offset: int = 0) -> tuple[int, bytes, int]:
+    """Reads one TLV at offset: returns (tag, value, offset after it)."""
+    if offset + 2 > len(data):
+        raise ValueError("truncated DER")
+    tag, length = data[offset], data[offset + 1]
+    offset += 2
+    if length & 0x80:
+        count = length & 0x7F
+        if count == 0 or count > 4 or offset + count > len(data):
+            raise ValueError("bad DER length")
+        length = int.from_bytes(data[offset:offset + count], "big")
+        offset += count
+    if offset + length > len(data):
+        raise ValueError("truncated DER")
+    return tag, data[offset:offset + length], offset + length
+
+
+def der_items(value: bytes) -> list[tuple[int, bytes]]:
+    """The TLVs directly inside a constructed value."""
+    items, offset = [], 0
+    while offset < len(value):
+        tag, item, offset = der_read(value, offset)
+        items.append((tag, item))
+    return items
+
+
+def der_oid(value: bytes) -> str:
+    parts = [value[0] // 40, value[0] % 40]
+    number = 0
+    for byte in value[1:]:
+        number = (number << 7) | (byte & 0x7F)
+        if not byte & 0x80:
+            parts.append(number)
+            number = 0
+    return ".".join(map(str, parts))
+
+
+def describe_public_key(spki: bytes) -> tuple[str, int | str]:
+    """("RSA", modulus bits) or ("EC", curve name or OID) or (algorithm OID, "") for a SubjectPublicKeyInfo."""
+    _, body, _ = der_read(spki)
+    (_, algorithm), (_, key_bits) = der_items(body)[:2]
+    parameters = der_items(algorithm)
+    oid = der_oid(parameters[0][1])
+    if oid == RSA_OID:
+        (_, modulus), _ = der_items(der_read(key_bits[1:])[1])[:2]
+        return "RSA", int.from_bytes(modulus, "big").bit_length()
+    if oid == EC_OID:
+        curve = der_oid(parameters[1][1]) if len(parameters) > 1 and parameters[1][0] == 0x06 else "explicit"
+        names = {value[0]: name for name, value in CURVES.items()}
+        return "EC", names.get(curve, curve)
+    names = {"1.3.101.112": "Ed25519", "1.3.101.113": "Ed448", "1.2.840.10040.4.1": "DSA"}
+    return names.get(oid, oid), ""
+
+
 # ===== Reading keys in any common text format =====
 
 PEM_RE = re.compile(r"-----BEGIN ([A-Z0-9 ]+)-----(.*?)-----END \1-----", re.S)
@@ -377,14 +433,16 @@ class OpenSsl:
         return self.run(*(args if private else ["pkey", "-pubin", *args[1:]]))
 
     def check_algorithm(self, public_pem: str) -> None:
-        info = self.run("pkey", "-pubin", "-in", public_pem, "-noout", "-text").decode()
-        if re.search(r"^Modulus", info, re.M):
-            bits = int((re.search(r"\((\d+) bit\)", info) or [0, 0])[1])
-            if bits < 2048:
-                raise KeyError_(f"the RSA key has {bits} bits; use 2048 bits or more")
-        elif not re.search(r"NIST CURVE: P-(256|384|521)|ASN1 OID: (prime256v1|secp384r1|secp521r1)", info):
-            raise KeyError_(f"unsupported key type ({info.splitlines()[0].strip()}); "
-                            "use RSA (2048+ bits) or ECDSA P-256/P-384/P-521")
+        try:
+            algorithm, detail = describe_public_key(self.public_der(public_pem, False))
+        except (ValueError, IndexError) as error:
+            raise KeyError_(f"{PUBLIC_SECRET} could not be inspected: {error}") from None
+        if algorithm == "RSA":
+            if int(detail) < 2048:
+                raise KeyError_(f"the RSA key has {detail} bits; use 2048 bits or more")
+        elif algorithm != "EC" or detail not in CURVES:
+            kind = f"{algorithm} {detail}".strip()
+            raise KeyError_(f"unsupported key type ({kind}); use RSA (2048+ bits) or ECDSA P-256/P-384/P-521")
 
 
 def load_pair(ssl: OpenSsl) -> tuple[str, str]:
