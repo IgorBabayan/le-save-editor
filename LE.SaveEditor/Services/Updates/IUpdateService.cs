@@ -15,7 +15,10 @@ public interface IUpdateService
     /// <summary>Returns the latest release if it is newer than <see cref="CurrentVersion"/>, otherwise <c>null</c>.</summary>
     Task<UpdateInfo?> CheckForUpdateAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Downloads (and verifies) the installer, returning the local file path.</summary>
+    /// <summary>
+    /// Downloads and verifies the installer (size, SHA-256 and, in release builds, its signature), returning the local
+    /// file path. Throws <see cref="System.IO.InvalidDataException"/> when a check fails.
+    /// </summary>
     Task<string> DownloadAsync(UpdateInfo update, IProgress<DownloadProgress>? progress, CancellationToken cancellationToken = default);
 
     /// <summary>
