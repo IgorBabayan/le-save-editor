@@ -10,7 +10,7 @@
 
     <ItemGroup>
         <!-- SQLite through EF Core: base.db is a single file the editor reads next to its exe. -->
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.0" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
         <!-- Icons are converted from WebP to PNG, which the editor shows on every platform (MIT licensed). -->
         <PackageReference Include="SkiaSharp" Version="3.119.1" />
         <!-- SkiaSharp ships its Windows and macOS libraries; Linux needs its own package. -->

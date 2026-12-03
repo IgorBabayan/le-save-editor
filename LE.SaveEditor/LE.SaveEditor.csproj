@@ -30,8 +30,9 @@
       <!-- Icon path data only (no UI dependency); drawn by Presentation/Controls/MaterialIcon. Same release as the WPF version. -->
       <PackageReference Include="Material.Icons" Version="3.0.3-nightly.0.2" />
       <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0-rc.2.26504.105" />
-      <!-- Read-only access to base.db (item bases for the item builder); same SQLite as LE.SaveEditor.DB. -->
-      <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.0" />
+      <!-- Read-only access to base.db (item bases for the item builder); same SQLite as LE.SaveEditor.DB.
+           10.0.15+: brings SQLitePCLRaw 2.1.13 (SQLite 3.50.2 or newer); 10.0.0 brought 2.1.11 (CVE-2025-6965, NU1903). -->
+      <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     </ItemGroup>
 
     <ItemGroup>
