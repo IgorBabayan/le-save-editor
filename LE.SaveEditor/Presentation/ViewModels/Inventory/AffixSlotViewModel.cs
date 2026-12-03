@@ -117,13 +117,19 @@ public sealed partial class AffixSlotViewModel : ViewModelBase
     /// <summary>Stats of the selected tier, one slider each.</summary>
     public ObservableCollection<ItemStatViewModel> Stats { get; } = [];
 
+    /// <summary>
+    /// <see cref="Set"/> is changing the tier: it fills the stats itself (with the given values) right after, so
+    /// <see cref="OnTierNumberChanged"/> must not fill them first from the previous affix's rolls.
+    /// </summary>
+    private bool _isSetting;
+
     /// <summary>Puts <paramref name="affix"/> in the slot at <paramref name="tier"/> (highest when <c>null</c>).</summary>
     public void Set(AffixDefinition affix, int? tier = null, IReadOnlyList<double>? values = null)
     {
         Affix = affix;
-        _tierNumber = Math.Clamp(tier ?? affix.Tiers.Count, 1, affix.Tiers.Count);
-        OnPropertyChanged(nameof(TierNumber));
-        OnPropertyChanged(nameof(TierText));
+        _isSetting = true;
+        TierNumber = Math.Clamp(tier ?? affix.Tiers.Count, 1, affix.Tiers.Count);
+        _isSetting = false;
         FillStats(values, null);
     }
 
@@ -135,7 +141,7 @@ public sealed partial class AffixSlotViewModel : ViewModelBase
 
     partial void OnTierNumberChanged(int value)
     {
-        if (Affix is null)
+        if (_isSetting || Affix is null)
             return;
 
         // Keep each slider at the same place in the new tier's range.
