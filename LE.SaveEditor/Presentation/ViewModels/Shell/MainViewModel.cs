@@ -230,10 +230,15 @@ public partial class MainViewModel(
     /// <summary>Forgets opened details whose character is no longer listed (the folder was read again).</summary>
     private void ForgetClosedCharacters()
     {
+        var listed = new HashSet<CharacterSave>(Characters, ReferenceEqualityComparer.Instance);
         foreach (var (path, details) in _openedCharacters.ToList())
         {
-            if (!Characters.Any(c => ReferenceEquals(c, details.Character)))
-                _openedCharacters.Remove(path);
+            if (listed.Contains(details.Character))
+                continue;
+
+            _openedCharacters.Remove(path);
+            // The shared stash would otherwise keep the forgotten details alive (and refreshing) through its event.
+            details.Dispose();
         }
 
         OnPropertyChanged(nameof(HasUnsavedChanges));
@@ -331,9 +336,13 @@ public partial class MainViewModel(
         }
 
         // The saved details are rebuilt from the file; the lists select the new instance by its path.
-        _openedCharacters.Remove(previous.FilePath);
+        _openedCharacters.Remove(previous.FilePath, out var previousDetails);
         RefreshCharacterLists();
         OnPropertyChanged(nameof(HasUnsavedChanges));
+
+        // Released once the new details are shown: the stash they share with the new ones outlives them.
+        if (previousDetails is not null && !ReferenceEquals(previousDetails, CharacterDetails))
+            previousDetails.Dispose();
     }
 
     private static CharacterSave? FindByPath(IEnumerable<CharacterSave> characters, string? filePath) =>

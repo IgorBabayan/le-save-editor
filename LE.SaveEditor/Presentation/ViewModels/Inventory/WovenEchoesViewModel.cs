@@ -12,7 +12,7 @@ namespace LE.SaveEditor.Presentation.ViewModels.Inventory;
 /// in the save untouched. The echoes live in the <c>wovenEchoesList</c> of the stash file and are written with the other
 /// stash changes when the character is saved.
 /// </summary>
-public sealed partial class WovenEchoesViewModel : ViewModelBase
+public sealed partial class WovenEchoesViewModel : ViewModelBase, IDisposable
 {
     private readonly IItemBaseCatalog _catalog;
     private readonly IIconProvider _iconProvider;
@@ -61,9 +61,18 @@ public sealed partial class WovenEchoesViewModel : ViewModelBase
         Auras = CreateRows(AuraRows);
 
         if (stash is not null)
-            stash.Changed += (_, _) => Refresh();
+            stash.Changed += OnStashChanged;
         Refresh();
     }
+
+    /// <summary>Stops following the shared stash, which outlives this section (see <see cref="StashMaterialsViewModel"/>).</summary>
+    public void Dispose()
+    {
+        if (Stash is not null)
+            Stash.Changed -= OnStashChanged;
+    }
+
+    private void OnStashChanged(object? sender, EventArgs e) => Refresh();
 
     /// <summary>The stash the echoes come from; <c>null</c> when the save folder has no stash file for the character.</summary>
     public StashMaterialsViewModel? Stash { get; }

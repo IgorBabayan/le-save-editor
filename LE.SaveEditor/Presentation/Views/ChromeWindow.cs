@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.VisualTree;
+using LE.SaveEditor.Presentation.Services;
 
 namespace LE.SaveEditor.Presentation.Views;
 
@@ -97,7 +98,7 @@ public class ChromeWindow : Window
 
         _edgeCursor = cursor;
         if (cursor is { } type)
-            Cursor = new Cursor(type);
+            Cursor = StandardCursors.Get(type);
         else
             ClearValue(CursorProperty);
     }

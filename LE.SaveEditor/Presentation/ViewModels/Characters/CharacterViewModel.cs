@@ -12,7 +12,7 @@ namespace LE.SaveEditor.Presentation.ViewModels.Characters;
 /// Details of the character selected in the character list, split into the
 /// "Inventory" (blessings included) and "Waypoints" tabs of the main window.
 /// </summary>
-public sealed partial class CharacterViewModel : ViewModelBase
+public sealed partial class CharacterViewModel : ViewModelBase, IDisposable
 {
     public CharacterViewModel(
         CharacterSave character,
@@ -30,10 +30,29 @@ public sealed partial class CharacterViewModel : ViewModelBase
         Waypoints.Changed += (_, _) => RefreshHasUnsavedChanges();
         if (stash is not null)
         {
-            stash.Changed += (_, _) => RefreshHasUnsavedChanges();
+            stash.Changed += OnStashChanged;
             RefreshHasUnsavedChanges();
         }
     }
+
+    /// <summary>
+    /// Releases the details once they are no longer shown or kept (the character was saved and read back, or the folder
+    /// was read again): unsubscribes from the stash, which is shared by every character using it and outlives them.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_isDisposed)
+            return;
+        _isDisposed = true;
+
+        if (Stash is not null)
+            Stash.Changed -= OnStashChanged;
+        Inventory.Dispose();
+    }
+
+    private bool _isDisposed;
+
+    private void OnStashChanged(object? sender, EventArgs e) => RefreshHasUnsavedChanges();
 
     /// <summary>Material storage of the stash the character uses (shared with the other characters of that stash).</summary>
     public StashMaterialsViewModel? Stash { get; }
@@ -71,8 +90,9 @@ public sealed partial class CharacterViewModel : ViewModelBase
     {
         try
         {
-            HasUnsavedChanges = GetUpdates().Count > 0 || Waypoints.HasChanges || Stash?.HasChanges == true
-                                || GetBlessingsToDiscover().Count > 0;
+            // Cheapest checks first: GetUpdates encodes every edited item, so it only runs when nothing else differs.
+            HasUnsavedChanges = Waypoints.HasChanges || Stash?.HasChanges == true
+                                || GetBlessingsToDiscover().Count > 0 || GetUpdates().Count > 0;
         }
         catch (ArgumentException)
         {

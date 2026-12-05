@@ -27,7 +27,7 @@ namespace LE.SaveEditor.Presentation.ViewModels.Inventory;
 /// their kind and removed like other items.
 /// <see cref="GetUpdates"/> collects what changed since the save was read, for saving.
 /// </summary>
-public sealed partial class InventoryViewModel : ViewModelBase
+public sealed partial class InventoryViewModel : ViewModelBase, IDisposable
 {
     /// <summary>Side length of the idol grid.</summary>
     public const int IdolGridSize = ItemGridLayout.IdolGridSize;
@@ -40,6 +40,9 @@ public sealed partial class InventoryViewModel : ViewModelBase
     /// <c>base.db</c>): the idol grid still takes its shape until another altar is built in the slot.
     /// </summary>
     private readonly int? _hiddenAltarSubTypeId;
+
+    /// <summary>Every equipment slot, the idol altar slot included (<see cref="EquipmentSlots"/>).</summary>
+    private readonly EquipmentSlotViewModel[] _equipmentSlots;
 
     /// <summary>The <c>savedItems</c> entry each equipment slot was read from, and the item it showed then.</summary>
     private readonly Dictionary<EquipmentSlot, (SavedItem Source, BuiltItem? Loaded)> _equipped = [];
@@ -73,6 +76,7 @@ public sealed partial class InventoryViewModel : ViewModelBase
         Boots = Create(EquipmentSlot.Boots);
         Relic = Create(EquipmentSlot.Relic);
         IdolAltar = Create(EquipmentSlot.IdolAltar);
+        _equipmentSlots = [Helmet, Amulet, Weapon, BodyArmour, OffHand, LeftRing, Belt, RightRing, Gloves, Boots, Relic, IdolAltar];
 
         LoadEquippedItems(itemBaseCatalog);
         if (IdolAltar.Item is null && _equipped.TryGetValue(EquipmentSlot.IdolAltar, out var altar)
@@ -97,11 +101,7 @@ public sealed partial class InventoryViewModel : ViewModelBase
             };
         Backpack.Changed += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
         if (stash is not null)
-            stash.Changed += (_, _) =>
-            {
-                UpdateCraftingMaterials();
-                UpdateCurrencies();
-            };
+            stash.Changed += OnStashChanged;
         UpdateCraftingMaterials();
         UpdateCurrencies();
         Idols.Changed += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
@@ -112,9 +112,30 @@ public sealed partial class InventoryViewModel : ViewModelBase
         Factions = new FactionsViewModel(stash);
     }
 
-    /// <summary>All equipment slots, the idol altar slot included.</summary>
-    public IEnumerable<EquipmentSlotViewModel> EquipmentSlots =>
-        [Helmet, Amulet, Weapon, BodyArmour, OffHand, LeftRing, Belt, RightRing, Gloves, Boots, Relic, IdolAltar];
+    /// <summary>
+    /// Stops following the shared stash (here and in the sections that show it). The stash outlives the character's
+    /// details (it is shared by every character using it), so without this every closed or saved character stayed in
+    /// memory and kept refreshing on every stash change.
+    /// </summary>
+    public void Dispose()
+    {
+        if (Stash is not null)
+            Stash.Changed -= OnStashChanged;
+
+        Resources.Dispose();
+        WovenEchoes.Dispose();
+        Blessings.Dispose();
+        Factions.Dispose();
+    }
+
+    private void OnStashChanged(object? sender, EventArgs e)
+    {
+        UpdateCraftingMaterials();
+        UpdateCurrencies();
+    }
+
+    /// <summary>All equipment slots, the idol altar slot included (built once, not on every enumeration).</summary>
+    public IEnumerable<EquipmentSlotViewModel> EquipmentSlots => _equipmentSlots;
 
     public CharacterSave Character { get; }
 
