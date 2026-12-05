@@ -12,6 +12,7 @@ using LE.SaveEditor.Presentation.ViewModels.Inventory;
 using LE.SaveEditor.Services.GameData.Items;
 using Material.Icons;
 using LE.SaveEditor.Presentation.Controls;
+using LE.SaveEditor.Presentation.Services;
 
 namespace LE.SaveEditor.Presentation.Views.Inventory;
 
@@ -87,6 +88,9 @@ public partial class InventoryView : UserControl
     private int _targetColumn;
     private int _targetRow;
     private bool _canDrop;
+
+    /// <summary>Resource key of the brush the drop highlight is bound to; <c>null</c> when no drag shows it.</summary>
+    private string? _previewBrushKey;
 
     public InventoryView()
     {
@@ -336,7 +340,7 @@ public partial class InventoryView : UserControl
         item.IsDragging = true;
         parts.Preview.IsVisible = true;
         if (TopLevel.GetTopLevel(this) is { } top)
-            top.Cursor = new Cursor(StandardCursorType.SizeAll);
+            top.Cursor = StandardCursors.Get(StandardCursorType.SizeAll);
 
         // Keeps the pointer events coming while the pointer is over other items or outside of the grid.
         pointer.Capture(parts.Items);
@@ -372,7 +376,12 @@ public partial class InventoryView : UserControl
         preview.Width = Math.Max(0, item.Width * cellWidth - 2);
         preview.Height = Math.Max(0, item.Height * cellHeight - 2);
 
+        // Rebind only when fits / does not fit flips, not on every cell the mouse crosses.
         var brushKey = _canDrop ? ValidDropBrushKey : InvalidDropBrushKey;
+        if (brushKey == _previewBrushKey)
+            return;
+
+        _previewBrushKey = brushKey;
         preview.Bind(Border.BorderBrushProperty, preview.GetResourceObservable(brushKey));
         preview.Background = this.TryFindResource(brushKey, ActualThemeVariant, out var value) && value is ISolidColorBrush brush
             ? new ImmutableSolidColorBrush(brush.Color, DropFillOpacity)
@@ -389,6 +398,7 @@ public partial class InventoryView : UserControl
         _canDrop = false;
         _parts = null;
         _pointer = null;
+        _previewBrushKey = null;
 
         if (_pressedItem is { } item)
             item.IsDragging = false;

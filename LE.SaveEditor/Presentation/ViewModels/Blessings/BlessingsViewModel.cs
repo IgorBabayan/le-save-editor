@@ -17,7 +17,7 @@ namespace LE.SaveEditor.Presentation.ViewModels.Blessings;
 /// The game shows a blessing as "Undiscovered" unless the character's stash lists it in <c>unlockedBlessings</c>;
 /// <see cref="GetUndiscoveredBlessingIds"/> gives the blessings held that the stash does not list, which saving adds.
 /// </summary>
-public sealed partial class BlessingsViewModel : ViewModelBase
+public sealed partial class BlessingsViewModel : ViewModelBase, IDisposable
 {
     private readonly StashMaterialsViewModel? _stash;
 
@@ -46,11 +46,20 @@ public sealed partial class BlessingsViewModel : ViewModelBase
 
         // Saving the stash (by this or another character of it) changes what it has discovered.
         if (stash is not null)
-            stash.Changed += (_, _) => RefreshDiscovery();
+            stash.Changed += OnStashChanged;
 
         SelectedEcho = Echoes.FirstOrDefault();
         RefreshDiscovery();
     }
+
+    /// <summary>Stops following the shared stash, which outlives this section (see <see cref="StashMaterialsViewModel"/>).</summary>
+    public void Dispose()
+    {
+        if (_stash is not null)
+            _stash.Changed -= OnStashChanged;
+    }
+
+    private void OnStashChanged(object? sender, EventArgs e) => RefreshDiscovery();
 
     public CharacterSave Character { get; }
 

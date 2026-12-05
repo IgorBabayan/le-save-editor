@@ -254,13 +254,15 @@ public sealed partial class BackpackViewModel : ViewModelBase
     /// <exception cref="ArgumentException">An edited or new item cannot be stored.</exception>
     public IEnumerable<SavedItemUpdate> GetUpdates()
     {
+        // One lookup per loaded item instead of a scan of the grid each (this runs on every change, for the unsaved flag).
+        var shown = new HashSet<BackpackItemViewModel>(Items);
         foreach (var item in _loadedItems)
         {
             // Left out by a new grid shape with nowhere else to go: it stays in the save as it was.
             if (_keptInSave.Contains(item))
                 continue;
 
-            if (!Items.Contains(item))
+            if (!shown.Contains(item))
                 yield return SavedItemUpdate.Remove(item.Source);
             else if (item.ToSavedItem() is { } replacement)
                 yield return SavedItemUpdate.Replace(item.Source, replacement);
@@ -628,14 +630,60 @@ public sealed partial class BackpackViewModel : ViewModelBase
     /// <summary>The first cell (row by row, as the game fills the backpack) where <paramref name="footprint"/> fits.</summary>
     public (int Column, int Row)? FindFreeSpot(ItemFootprint footprint, BackpackItemViewModel? ignore)
     {
+        if (footprint.Width > ColumnCount || footprint.Height > RowCount)
+            return null;
+
+        // Which cells are taken, worked out once: testing every spot against every item made a search
+        // (one per item type of the "Build a new item" menu) cost cells × footprint × items.
+        var taken = TakenCells(ignore);
         for (var row = 0; row <= RowCount - footprint.Height; row++)
         for (var column = 0; column <= ColumnCount - footprint.Width; column++)
         {
-            if (CanPlace(footprint, column, row, ignore))
+            if (Fits(taken, footprint, column, row))
                 return (column, row);
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Cells, row by row, that no item can take: blocked or locked by the layout, or covered by an item other than
+    /// <paramref name="ignore"/>.
+    /// </summary>
+    private bool[] TakenCells(BackpackItemViewModel? ignore)
+    {
+        var columns = ColumnCount;
+        var rows = RowCount;
+        var taken = new bool[columns * rows];
+        for (var r = 0; r < rows; r++)
+        for (var c = 0; c < columns; c++)
+            taken[r * columns + c] = !Layout.IsUsable(c, r);
+
+        foreach (var item in Items)
+        {
+            if (ReferenceEquals(item, ignore))
+                continue;
+
+            var bottom = Math.Min(rows, item.Row + item.Height);
+            var right = Math.Min(columns, item.Column + item.Width);
+            for (var r = Math.Max(0, item.Row); r < bottom; r++)
+            for (var c = Math.Max(0, item.Column); c < right; c++)
+                taken[r * columns + c] = true;
+        }
+
+        return taken;
+    }
+
+    private bool Fits(bool[] taken, ItemFootprint footprint, int column, int row)
+    {
+        for (var r = row; r < row + footprint.Height; r++)
+        for (var c = column; c < column + footprint.Width; c++)
+        {
+            if (taken[r * ColumnCount + c])
+                return false;
+        }
+
+        return true;
     }
 
     private static IReadOnlyList<BackpackCellViewModel> CreateCells(ItemGridLayout layout)

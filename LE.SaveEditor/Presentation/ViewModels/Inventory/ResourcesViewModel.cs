@@ -15,7 +15,7 @@ namespace LE.SaveEditor.Presentation.ViewModels.Inventory;
 /// resource in the material storage dialog. The amounts live in the <c>keysList</c> of the character's stash file and
 /// are written with the other stash changes when the character is saved.
 /// </summary>
-public sealed partial class ResourcesViewModel : ViewModelBase
+public sealed partial class ResourcesViewModel : ViewModelBase, IDisposable
 {
     private const CraftingMaterialKind Kind = CraftingMaterialKind.KeyItem;
 
@@ -63,9 +63,18 @@ public sealed partial class ResourcesViewModel : ViewModelBase
         TimelineMaterials = Create(TemporalKeystone, TimeglassFragment);
 
         if (stash is not null)
-            stash.Changed += (_, _) => Refresh();
+            stash.Changed += OnStashChanged;
         Refresh();
     }
+
+    /// <summary>Stops following the shared stash, which outlives this section (see <see cref="StashMaterialsViewModel"/>).</summary>
+    public void Dispose()
+    {
+        if (Stash is not null)
+            Stash.Changed -= OnStashChanged;
+    }
+
+    private void OnStashChanged(object? sender, EventArgs e) => Refresh();
 
     /// <summary>The material storage the amounts come from; <c>null</c> when the save folder has no stash file for the character.</summary>
     public StashMaterialsViewModel? Stash { get; }
