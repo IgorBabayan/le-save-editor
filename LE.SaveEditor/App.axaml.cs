@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using LE.SaveEditor.Extensions;
 using LE.SaveEditor.Presentation.Services;
 using LE.SaveEditor.Presentation.Views;
@@ -50,12 +51,21 @@ public partial class App : Application
             desktop.MainWindow = _services.GetRequiredService<MainWindow>();
             desktop.Exit += (_, _) => _services?.Dispose();
 
+            // Starting the editor again brings this window to the front instead of opening a second one.
+            Program.InstanceGuard?.StartListening(() => Dispatcher.UIThread.Post(BringMainWindowToFront));
+
             // Auto-update runs in the background and reports through toasts:
             // download progress, then a countdown before the editor restarts into the new version.
             _ = RunAutoUpdateAsync(_services);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void BringMainWindowToFront()
+    {
+        if (MainWindow is { } window)
+            WindowActivator.BringToFront(window);
     }
 
     private static async Task RunAutoUpdateAsync(IServiceProvider services)
