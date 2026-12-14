@@ -9,7 +9,8 @@ namespace LE.SaveEditor.Tests.Updates;
 
 public sealed class GitHubUpdateServiceTests : IDisposable
 {
-    private const string LatestRelease = "https://api.github.com/repos/IgorBabayan/le-save-editor/releases/latest";
+    private const string LatestPage = "https://github.com/IgorBabayan/le-save-editor/releases/latest";
+    private const string LatestRelease = "https://api.github.com/repos/IgorBabayan/le-save-editor/releases/tags/v0.1.50";
     private const string InstallerName = "LE.SaveEditor-Setup-0.1.50.exe";
     private const string InstallerUrl = "https://github.test/download/" + InstallerName;
     private const string SignatureUrl = InstallerUrl + ".sig";
@@ -275,10 +276,21 @@ public sealed class GitHubUpdateServiceTests : IDisposable
 
         public void Bytes(string url, byte[] bytes) => _responses[new Uri(url)] = () => new ByteArrayContent(bytes);
 
+        /// <summary>github.com/&lt;repo&gt;/releases/latest: redirects to the tag of the latest release.</summary>
+        public string? LatestTag { get; set; } = "v0.1.50";
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             lock (Requests)
                 Requests.Add(request.RequestUri!);
+
+            if (request.RequestUri!.AbsoluteUri == LatestPage && LatestTag is not null)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Found)
+                {
+                    Headers = { Location = new Uri($"https://github.com/IgorBabayan/le-save-editor/releases/tag/{LatestTag}") }
+                });
+            }
 
             var response = _responses.TryGetValue(request.RequestUri!, out var content)
                 ? new HttpResponseMessage(HttpStatusCode.OK) { Content = content() }
