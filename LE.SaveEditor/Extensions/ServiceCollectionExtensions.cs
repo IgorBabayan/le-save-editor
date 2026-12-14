@@ -7,6 +7,7 @@ using LE.SaveEditor.Presentation.ViewModels.Shell;
 using LE.SaveEditor.Presentation.Views;
 using LE.SaveEditor.Presentation.Views.Database;
 using LE.SaveEditor.Presentation.Views.Settings;
+using LE.SaveEditor.Services.Desktop;
 using LE.SaveEditor.Services.GameData;
 using LE.SaveEditor.Services.GameData.Items;
 using LE.SaveEditor.Services.Notifications;
@@ -31,6 +32,12 @@ static class ServiceCollectionExtensions
             services.AddSingleton<IThemeService, ThemeService>();
             services.AddSingleton<IUpdateService, GitHubUpdateService>();
             services.AddSingleton<INotificationService, JsonNotificationService>();
+
+            // Application menu entry: only Linux needs one (the Windows / macOS packages add the editor themselves)
+            if (OperatingSystem.IsLinux())
+                services.AddSingleton<IDesktopEntryService, LinuxDesktopEntryService>();
+            else
+                services.AddSingleton<IDesktopEntryService, NullDesktopEntryService>();
 
             // Save files
             services.AddSingleton<ISaveFolderScanner, SaveFolderScanner>();

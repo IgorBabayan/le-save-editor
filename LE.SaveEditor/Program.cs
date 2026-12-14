@@ -1,4 +1,5 @@
 using Avalonia;
+using LE.SaveEditor.Services.Desktop;
 using LE.SaveEditor.Services.Instance;
 
 namespace LE.SaveEditor;
@@ -38,5 +39,8 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            // X11 / XWayland: the WM class matches StartupWMClass of the desktop entry, so the launcher groups the
+            // window under the "Last Epoch Save Editor" entry and shows its icon.
+            .With(new X11PlatformOptions { WmClass = LinuxDesktopEntryService.AppId })
             .LogToTrace();
 }

@@ -6,6 +6,7 @@ using LE.SaveEditor.Presentation.Services.Toasts;
 using LE.SaveEditor.Presentation.ViewModels.Characters;
 using LE.SaveEditor.Presentation.ViewModels.Inventory;
 using LE.SaveEditor.Presentation.ViewModels.Notifications;
+using LE.SaveEditor.Services.Desktop;
 using LE.SaveEditor.Services.GameData;
 using LE.SaveEditor.Services.GameData.Items;
 using LE.SaveEditor.Services.Notifications;
@@ -25,6 +26,7 @@ public partial class MainViewModel(
     IIconProvider iconProvider,
     IItemBaseCatalog itemBaseCatalog,
     IToastService toastService,
+    IDesktopEntryService desktopEntryService,
     NotificationCenterViewModel notificationCenter) : ViewModelBase
 {
     private const int SoftcoreTabIndex = 0;
@@ -373,6 +375,28 @@ public partial class MainViewModel(
         const string message = "The game database is out of date, so some stat names are missing. Update it with the database button in the title bar.";
         notificationService.Notify("Game database is out of date", message, NotificationSeverity.Warning);
         toastService.Show(message, NotificationSeverity.Warning);
+    }
+
+    /// <summary>Shows the "Create desktop entry" title bar button (Linux only).</summary>
+    public bool CanCreateDesktopEntry => desktopEntryService.IsSupported;
+
+    /// <summary>
+    /// Title bar desktop entry button: adds the editor (pointing at the running executable) to the application menu.
+    /// Pressing it again after moving the editor folder updates the entry.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanCreateDesktopEntry))]
+    private async Task CreateDesktopEntryAsync()
+    {
+        try
+        {
+            var path = await desktopEntryService.CreateAsync();
+            toastService.Show($"Added to the application menu ({path}).", NotificationSeverity.Success);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
+                                       or InvalidOperationException or PlatformNotSupportedException)
+        {
+            toastService.Show($"Could not create the desktop entry: {ex.Message}", NotificationSeverity.Error);
+        }
     }
 
     [RelayCommand]

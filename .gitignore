@@ -61,3 +61,5 @@ nunit-*.xml
 *.db-journal
 *.db-wal
 *.db-shm
+
+*.patch
