@@ -1,6 +1,6 @@
 namespace LE.SaveEditor.Services.Desktop;
 
-/// <summary>Windows and macOS: their installers add the editor to the start menu / Applications.</summary>
+/// <summary>Windows: the installer adds the editor to the start menu.</summary>
 public sealed class NullDesktopEntryService : IDesktopEntryService
 {
     public bool IsSupported => false;

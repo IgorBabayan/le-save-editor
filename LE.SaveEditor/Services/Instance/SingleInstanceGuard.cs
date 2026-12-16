@@ -88,7 +88,7 @@ public sealed class SingleInstanceGuard : IDisposable
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_lockPath)!);
-            // FileShare.None is an exclusive lock: a share lock on Windows, flock on Linux and macOS.
+            // FileShare.None is an exclusive lock: a share lock on Windows, flock on Linux.
             _lock = new FileStream(_lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, bufferSize: 1);
             return true;
         }
@@ -210,7 +210,7 @@ public sealed class SingleInstanceGuard : IDisposable
         PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
     /// <summary>
-    /// A short name unique to the lock file (and so to the user): on Linux and macOS the pipe is a socket file whose path
+    /// A short name unique to the lock file (and so to the user): on Linux the pipe is a socket file whose path
     /// must stay short.
     /// </summary>
     private static string CreatePipeName(string lockPath)

@@ -4,7 +4,7 @@
     <!--
         Colors live in Themes/Colors/*.axaml and are swapped at runtime by IThemeService,
         so every brush here is referenced with DynamicResource.
-        Caption buttons hold Material icons (the same on Windows, Linux and macOS).
+        Caption buttons hold Material icons (the same on Windows and Linux).
     -->
 
     <!-- Base theme for every button that lives in the title bar -->

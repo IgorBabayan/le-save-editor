@@ -13,7 +13,7 @@
         <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
         <!-- Icons are converted from WebP to PNG, which the editor shows on every platform (MIT licensed). -->
         <PackageReference Include="SkiaSharp" Version="3.119.1" />
-        <!-- SkiaSharp ships its Windows and macOS libraries; Linux needs its own package. -->
+        <!-- SkiaSharp ships its Windows library; Linux needs its own package. -->
         <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.1" />
     </ItemGroup>
 

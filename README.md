@@ -1,8 +1,8 @@
 # Last Epoch Save Editor
 
-[![Release](https://img.shields.io/github/v/release/IgorBabayan/le-save-editor)](https://github.com/IgorBabayan/le-save-editor/releases) ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blue) ![Avalonia](https://img.shields.io/badge/Avalonia-11.3-purple) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) [![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/IgorBabayan/le-save-editor)](https://github.com/IgorBabayan/le-save-editor/releases) ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-blue) ![Avalonia](https://img.shields.io/badge/Avalonia-11.3-purple) ![.NET](https://img.shields.io/badge/.NET-10-512BD4) [![MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Last Epoch Save Editor** is a cross-platform desktop application for editing offline [Last Epoch](https://lastepoch.com/) character saves. Create equipment, customize item affixes, manage idols, crafting materials, currencies, blessings, faction ranks and waypoints using a game-inspired interface built with Avalonia and .NET 10.
+**Last Epoch Save Editor** is a Windows and Linux desktop application for editing offline [Last Epoch](https://lastepoch.com/) character saves. Create equipment, customize item affixes, manage idols, crafting materials, currencies, blessings, faction ranks and waypoints using a game-inspired interface built with Avalonia and .NET 10.
 
 [Official project website](https://igorbabayan.github.io/le-save-editor/) · [Download releases](https://github.com/IgorBabayan/le-save-editor/releases) · [Download via Game Dock](https://github.com/IgorBabayan/game-dock) · [Report an issue](https://github.com/IgorBabayan/le-save-editor/issues)
 
@@ -50,8 +50,6 @@ Visit [GitHub Releases](https://github.com/IgorBabayan/le-save-editor/releases) 
 | --- | --- |
 | Windows x64 | `win-x64` |
 | Linux x64 | `linux-x64` |
-| macOS Intel | `osx-x64` |
-| macOS Apple silicon | `osx-arm64` |
 
 These are the configured build targets; consult Releases for actual package availability and installation instructions.
 
@@ -68,7 +66,7 @@ On Windows, the usual save location is:
 %USERPROFILE%\AppData\LocalLow\Eleventh Hour Games\Last Epoch\Saves
 ```
 
-On Linux using Steam/Proton, look inside the game's compatibility prefix (`compatdata/899770/pfx/drive_c/users/steamuser/AppData/LocalLow/Eleventh Hour Games/Last Epoch/Saves`); Steam library locations can vary. On macOS, use the actual save folder of your game installation or compatibility environment. Character files commonly begin with `1CHARACTERSLOT_`; shared stash files begin with `STASH_`.
+On Linux using Steam/Proton, look inside the game's compatibility prefix (`compatdata/899770/pfx/drive_c/users/steamuser/AppData/LocalLow/Eleventh Hour Games/Last Epoch/Saves`); Steam library locations can vary. Character files commonly begin with `1CHARACTERSLOT_`; shared stash files begin with `STASH_`.
 
 ## Screenshots
 
@@ -84,7 +82,7 @@ On Linux using Steam/Proton, look inside the game's compatibility prefix (`compa
 
 ## Building from source
 
-Requires Git and the .NET 10 SDK. Avalonia provides the cross-platform desktop UI.
+Requires Git and the .NET 10 SDK. Avalonia provides the desktop UI on Windows and Linux.
 
 ```sh
 git clone https://github.com/IgorBabayan/le-save-editor.git

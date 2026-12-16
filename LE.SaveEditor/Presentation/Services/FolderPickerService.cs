@@ -3,7 +3,7 @@ using Avalonia.Platform.Storage;
 
 namespace LE.SaveEditor.Presentation.Services;
 
-/// <summary>Native folder picker of the platform (Windows, GTK / portal on Linux, NSOpenPanel on macOS).</summary>
+/// <summary>Native folder picker of the platform (Windows, GTK / portal on Linux).</summary>
 public sealed class FolderPickerService : IFolderPickerService
 {
     public string? PickFolder(string title, string? initialDirectory = null)

@@ -12,7 +12,6 @@ public static class LastEpochPaths
     /// <item>Windows: <c>%USERPROFILE%\AppData\LocalLow\Eleventh Hour Games\Last Epoch\Saves</c>.</item>
     /// <item>Linux: the native game's <c>~/.config/unity3d/Eleventh Hour Games/Last Epoch/Saves</c>, or the Windows
     /// version run by Steam Proton (<c>compatdata/899770</c>).</item>
-    /// <item>macOS: <c>~/Library/Application Support/Eleventh Hour Games/Last Epoch/Saves</c>.</item>
     /// </list>
     /// </summary>
     public static string DefaultSaveFolder
@@ -37,14 +36,7 @@ public static class LastEpochPaths
 
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
-        if (OperatingSystem.IsMacOS())
-        {
-            yield return Path.Combine(home, "Library", "Application Support", "Eleventh Hour Games", "Last Epoch", "Saves");
-            yield return Path.Combine(home, "Library", "Application Support", "com.EleventhHourGames.LastEpoch", "Saves");
-            yield break;
-        }
-
-        // Linux (and other Unix systems): the native build stores its data under XDG_CONFIG_HOME.
+        // Linux: the native build stores its data under XDG_CONFIG_HOME.
         var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
         if (string.IsNullOrWhiteSpace(config))
             config = Path.Combine(home, ".config");
