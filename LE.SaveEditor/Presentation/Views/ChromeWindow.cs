@@ -13,14 +13,14 @@ namespace LE.SaveEditor.Presentation.Views;
 /// </summary>
 /// <remarks>
 /// <para>Windows: the client area is extended into the frame, so snapping, the shadow and native resizing stay.</para>
-/// <para>Linux and macOS: no system decorations; the window is moved from its title bar and, when resizable,
+/// <para>Linux: no system decorations; the window is moved from its title bar and, when resizable,
 /// resized from a <see cref="ResizeBorder"/>-wide band along its edges.</para>
 /// <para>Any element with the class <c>titlebar</c> moves the window when dragged (buttons in it keep working,
 /// they handle their own presses); a double click on it maximizes / restores a resizable window.</para>
 /// </remarks>
 public class ChromeWindow : Window
 {
-    /// <summary>Width of the band along the edges that resizes the window (Linux / macOS).</summary>
+    /// <summary>Width of the band along the edges that resizes the window (Linux).</summary>
     private const double ResizeBorder = 5;
 
     private static readonly bool UsesNativeFrame = OperatingSystem.IsWindows();

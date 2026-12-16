@@ -1,10 +1,9 @@
-name: Release - Windows, Linux and macOS
+name: Release - Windows and Linux
 
 # Runs every time a pull request is MERGED into the `release` branch.
 # Builds self-contained publishes of the editor (with the database generator in Tools/LE.SaveEditor.DB) for
 #   - Windows x64: Inno Setup installer (the in-app auto-updater downloads this one),
 #   - Linux x64:   .tar.gz archive,
-#   - macOS:       LE Save Editor.app in a .zip, for Apple silicon (arm64) and Intel (x64),
 # then signs every package (<package>.sig, .github/scripts/update_signing.py) and publishes one GitHub Release
 # (shown in the "Releases" panel of the repo page) with every package and signature attached.
 # Signing uses the UPDATE_SIGNING_KEY and UPDATE_PUBLIC_KEY repository secrets; the Windows build embeds the public
@@ -253,118 +252,8 @@ jobs:
           path: dist/*.tar.gz
           if-no-files-found: error
 
-  macos:
-    needs: version
-    runs-on: macos-latest
-    strategy:
-      # One failing architecture must not cancel the other (its log is needed too).
-      fail-fast: false
-      matrix:
-        runtime: [osx-arm64, osx-x64]
-    env:
-      RUNTIME: ${{ matrix.runtime }}
-      VERSION: ${{ needs.version.outputs.version }}
-      APP: LE Save Editor.app
-    steps:
-      - name: Checkout merged commit
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Publish editor (self-contained)
-        run: >
-          dotnet publish ${{ env.PROJECT }}
-          -c ${{ env.CONFIGURATION }}
-          -r ${{ env.RUNTIME }}
-          --self-contained true
-          -p:Version=${{ env.VERSION }}
-          -p:DebugType=none
-          -o "publish/${{ env.APP }}/Contents/MacOS"
-
-      # In Contents/Resources/DatabaseTool: codesign rejects sub-folders of Contents/MacOS, and takes any folder with a
-      # dot in its name (LE.SaveEditor.DB) for a nested bundle ("bundle format unrecognized").
-      # The editor looks for the tool there on macOS (Services/GameData/DatabaseGenerator.cs).
-      - name: Publish database generator (self-contained)
-        run: >
-          dotnet publish ${{ env.DB_PROJECT }}
-          -c ${{ env.CONFIGURATION }}
-          -r ${{ env.RUNTIME }}
-          --self-contained true
-          -p:Version=${{ env.VERSION }}
-          -p:DebugType=none
-          -o "publish/${{ env.APP }}/Contents/Resources/DatabaseTool"
-
-      - name: Build app bundle
-        run: |
-          contents="publish/${APP}/Contents"
-          mkdir -p "$contents/Resources"
-          # App icon from the Windows .ico (best effort: the bundle works without it).
-          if sips -s format icns LE.SaveEditor/App.ico --out "$contents/Resources/App.icns" >/dev/null 2>&1; then
-            icon_entry="<key>CFBundleIconFile</key><string>App.icns</string>"
-          fi
-          cat > "$contents/Info.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>CFBundleName</key><string>LE Save Editor</string>
-            <key>CFBundleDisplayName</key><string>LE Save Editor</string>
-            <key>CFBundleIdentifier</key><string>com.igorbabayan.le-save-editor</string>
-            <key>CFBundleExecutable</key><string>LE.SaveEditor</string>
-            <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-            <key>CFBundleVersion</key><string>${VERSION}</string>
-            <key>LSMinimumSystemVersion</key><string>12.0</string>
-            <key>NSHighResolutionCapable</key><true/>
-            ${icon_entry:-}
-          </dict>
-          </plist>
-          EOF
-          chmod +x "$contents/MacOS/LE.SaveEditor" "$contents/Resources/DatabaseTool/LE.SaveEditor.DB"
-          # Ad-hoc signature (required to run on Apple silicon; the app is not notarized, so the first start is
-          # right-click → Open). As Avalonia's macOS guide does: every file in Contents/MacOS is signed on its own
-          # (.NET keeps its managed .dll files there, and codesign treats everything in that folder as code), the
-          # Mach-O files of the generator in Contents/Resources too, then the bundle itself (no --deep).
-          # codesign errors are also written as annotations: they are readable without signing in to GitHub.
-          sign() {
-            if ! out=$(codesign --force --sign - "$1" 2>&1); then
-              echo "::error title=codesign::$1: ${out//$'\n'/ | }"
-              return 1
-            fi
-          }
-          # The main executable is left to the bundle signature: signing it on its own makes codesign check the
-          # rest of Contents/MacOS, which may not be signed yet ("code object is not signed at all").
-          find "$contents/MacOS" -type f ! -path "$contents/MacOS/LE.SaveEditor" -print0 | while IFS= read -r -d '' file; do
-            sign "$file"
-          done
-          find "$contents/Resources" -type f -print0 | while IFS= read -r -d '' file; do
-            case "$(file -b "$file")" in
-              *Mach-O*) sign "$file" ;;
-            esac
-          done
-          sign "publish/${APP}"
-          if ! out=$(codesign --verify --verbose=2 "publish/${APP}" 2>&1); then
-            echo "::error title=codesign verify::${out//$'\n'/ | }"
-            exit 1
-          fi
-          mkdir -p dist
-          ditto -c -k --keepParent "publish/${APP}" "dist/LE.SaveEditor-${VERSION}-${RUNTIME}.zip"
-          ls -l dist
-
-      - name: Upload workflow artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: package-${{ matrix.runtime }}
-          path: dist/*.zip
-          if-no-files-found: error
-
   release:
-    needs: [version, windows, linux, macos]
+    needs: [version, windows, linux]
     runs-on: ubuntu-latest
     steps:
       # Only the signing script is needed here.
@@ -406,8 +295,6 @@ jobs:
 
             - **Windows**: `LE.SaveEditor-Setup-*.exe` (installer; installed copies update themselves).
             - **Linux x64**: `*-linux-x64.tar.gz` — extract and run `LE.SaveEditor/LE.SaveEditor`.
-            - **macOS**: `*-osx-arm64.zip` (Apple silicon) or `*-osx-x64.zip` (Intel) — unzip, then right-click
-              *LE Save Editor.app* → Open the first time (the app is not notarized).
             - **Signatures**: every package has a `.sig` file (SHA-256, signed with the update key). Check one with
               `openssl dgst -sha256 -verify update-public.pem -signature <package>.sig <package>`.
           generate_release_notes: true

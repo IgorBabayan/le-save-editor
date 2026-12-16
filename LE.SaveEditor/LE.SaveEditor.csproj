@@ -15,9 +15,9 @@
         <AvaloniaVersion>11.3.*</AvaloniaVersion>
     </PropertyGroup>
 
-    <!-- Runtime identifiers released by CI (.github/workflows): Windows, Linux, macOS (Intel and Apple silicon). -->
+    <!-- Runtime identifiers released by CI (.github/workflows): Windows and Linux. -->
     <PropertyGroup>
-        <RuntimeIdentifiers>win-x64;linux-x64;osx-x64;osx-arm64</RuntimeIdentifiers>
+        <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
     </PropertyGroup>
 
     <ItemGroup>

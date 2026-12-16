@@ -33,7 +33,7 @@ static class ServiceCollectionExtensions
             services.AddSingleton<IUpdateService, GitHubUpdateService>();
             services.AddSingleton<INotificationService, JsonNotificationService>();
 
-            // Application menu entry: only Linux needs one (the Windows / macOS packages add the editor themselves)
+            // Application menu entry: only Linux needs one (the Windows installer adds the editor itself)
             if (OperatingSystem.IsLinux())
                 services.AddSingleton<IDesktopEntryService, LinuxDesktopEntryService>();
             else

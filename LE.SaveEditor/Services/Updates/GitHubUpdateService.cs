@@ -58,7 +58,7 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
         : this(
             new SocketsHttpHandler(),
             Normalize(Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0)),
-            // Only the Windows installer can update in place; Linux and macOS builds are updated by hand.
+            // Only the Windows installer can update in place; Linux builds are updated by hand.
             OperatingSystem.IsWindows() && File.Exists(Path.Combine(AppContext.BaseDirectory, UninstallerFileName)),
             DefaultDownloadFolder,
             UpdateSignatureVerifier.GetEmbeddedPublicKey(typeof(GitHubUpdateService).Assembly))

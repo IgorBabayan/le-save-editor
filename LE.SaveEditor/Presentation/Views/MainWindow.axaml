@@ -103,8 +103,6 @@
 
     <views:ChromeWindow.KeyBindings>
         <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
-        <!-- macOS: Command+S. -->
-        <KeyBinding Gesture="Meta+S" Command="{Binding SaveCommand}" />
         <KeyBinding Gesture="F5" Command="{Binding ReloadCommand}" />
     </views:ChromeWindow.KeyBindings>
 
