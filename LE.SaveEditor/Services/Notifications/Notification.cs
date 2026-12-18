@@ -3,6 +3,10 @@ using System.Text.Json.Serialization;
 namespace LE.SaveEditor.Services.Notifications;
 
 /// <summary>A single entry of the notification center.</summary>
+/// <remarks>
+/// Saved to <c>notifications.json</c> by a build-time generated serializer (<c>AppDataJsonContext</c>), which only sees
+/// properties written in this file: the observable ones are partial properties, not fields.
+/// </remarks>
 public sealed partial class Notification : ObservableObject
 {
     [JsonConstructor]
@@ -35,11 +39,11 @@ public sealed partial class Notification : ObservableObject
     /// <summary>When the notification was raised (or last repeated, see <see cref="INotificationService.Notify"/>).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CreatedAtLocal))]
-    private DateTimeOffset _createdAt;
+    public partial DateTimeOffset CreatedAt { get; set; }
 
     [JsonIgnore]
     public DateTime CreatedAtLocal => CreatedAt.LocalDateTime;
 
     [ObservableProperty]
-    private bool _isRead;
+    public partial bool IsRead { get; set; }
 }

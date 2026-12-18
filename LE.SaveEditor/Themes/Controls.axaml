@@ -564,7 +564,7 @@
     <ControlTheme x:Key="ListRowItemStyle" TargetType="ListBoxItem">
         <Setter Property="Margin" Value="4,1" />
         <!-- Group titles of grouped lists (GroupedRows) can be neither selected nor highlighted. -->
-        <Setter Property="IsEnabled" Value="{ReflectionBinding Converter={x:Static converters:ValueConverters.IsNotGroupHeader}}" />
+        <Setter Property="IsEnabled" Value="{Binding DataType=x:Object, Converter={x:Static converters:ValueConverters.IsNotGroupHeader}}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}" />
         <Setter Property="Background" Value="Transparent" />

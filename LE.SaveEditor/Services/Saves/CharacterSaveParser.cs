@@ -12,12 +12,6 @@ public sealed class CharacterSaveParser : ICharacterSaveParser
     /// <summary>Marker the game writes in front of the JSON body.</summary>
     public const string EpochPrefix = "EPOCH";
 
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        AllowTrailingCommas = true,
-        ReadCommentHandling = JsonCommentHandling.Skip
-    };
-
     public async Task<CharacterSave> ReadAsync(string filePath, CancellationToken cancellationToken = default)
     {
         var content = await File.ReadAllTextAsync(filePath, cancellationToken).ConfigureAwait(false);
@@ -27,7 +21,7 @@ public sealed class CharacterSaveParser : ICharacterSaveParser
     public CharacterSave Parse(string filePath, string content)
     {
         var json = StripEpochPrefix(content);
-        var dto = JsonSerializer.Deserialize<CharacterSaveDto>(json, SerializerOptions)
+        var dto = JsonSerializer.Deserialize(json, SaveJsonContext.Default.CharacterSaveDto)
                   ?? throw new JsonException("The save file is empty.");
 
         return new CharacterSave
@@ -168,7 +162,7 @@ public sealed class CharacterSaveParser : ICharacterSaveParser
     }
 
     /// <summary>Only the fields the editor currently needs; everything else in the file is ignored.</summary>
-    private sealed class CharacterSaveDto
+    internal sealed class CharacterSaveDto
     {
         [JsonPropertyName("characterName")] public string? CharacterName { get; init; }
         [JsonPropertyName("level")] public int Level { get; init; }

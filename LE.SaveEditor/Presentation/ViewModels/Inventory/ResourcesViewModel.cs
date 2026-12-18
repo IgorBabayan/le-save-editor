@@ -179,7 +179,8 @@ public sealed partial class ResourcesViewModel : ViewModelBase, IDisposable
 }
 
 /// <summary>One resource of the Resources section: its icon, name, description and the amount the stash holds.</summary>
-public sealed partial class ResourceSlotViewModel(int subTypeId, CraftingMaterial? material, IIconProvider iconProvider) : ObservableObject
+public sealed partial class ResourceSlotViewModel(int subTypeId, CraftingMaterial? material, IIconProvider iconProvider)
+    : ObservableObject, IStashSlotViewModel
 {
     public int SubTypeId { get; } = subTypeId;
 

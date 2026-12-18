@@ -1,6 +1,7 @@
 <UserControl x:Class="LE.SaveEditor.Presentation.Views.Inventory.InventoryView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:collections="using:System.Collections"
              xmlns:inventoryVm="using:LE.SaveEditor.Presentation.ViewModels.Inventory"
              xmlns:mi="using:LE.SaveEditor.Presentation.Controls"
              xmlns:behaviors="using:LE.SaveEditor.Presentation.Behaviors"
@@ -128,8 +129,8 @@
 
         <!-- One resource (or woven echo): its icon (dimmed while the stash holds none) and, in a strip below it, its amount
              to type in. -->
-        <!-- Used for ResourceSlotViewModel and WovenEchoSlotViewModel alike (same members), hence reflection bindings. -->
-        <DataTemplate x:Key="ResourceSlotTemplate" x:CompileBindings="False">
+        <!-- Used for ResourceSlotViewModel and WovenEchoSlotViewModel alike: both are an IStashSlotViewModel. -->
+        <DataTemplate x:Key="ResourceSlotTemplate" x:DataType="inventoryVm:IStashSlotViewModel">
             <Border Name="Bd"
                     Classes.empty="{Binding IsEmpty}"
                     Width="68"
@@ -221,7 +222,7 @@
                 </ItemsPanelTemplate>
             </Setter>
             <Setter Property="ItemTemplate">
-                <DataTemplate x:CompileBindings="False">
+                <DataTemplate x:DataType="collections:IEnumerable">
                     <ItemsControl ItemsSource="{Binding}" Theme="{StaticResource ResourceRowStyle}" />
                 </DataTemplate>
             </Setter>
@@ -396,7 +397,7 @@
                                 BorderThickness="1"
                                 BorderBrush="{DynamicResource ControlBorderBrush}"
                                 Background="{DynamicResource TitleBarBackgroundBrush}">
-                            <Grid x:DataType="inventoryVm:BackpackViewModel" DataContext="{ReflectionBinding Idols}">
+                            <Grid x:DataType="inventoryVm:BackpackViewModel" DataContext="{Binding Idols, DataType=inventoryVm:InventoryViewModel}">
                                 <ItemsControl x:Name="IdolCells"
                                               ItemsSource="{Binding Cells}"
                                               Focusable="False"
@@ -656,7 +657,7 @@
                         Theme="{StaticResource PillTabControlStyle}">
                 <!-- ===== Backpack: 14 × 8 cells; items cover several cells, equipment opens the inspector ===== -->
                 <TabItem Header="Items">
-                    <StackPanel HorizontalAlignment="Left" x:DataType="inventoryVm:BackpackViewModel" DataContext="{ReflectionBinding Backpack}">
+                    <StackPanel HorizontalAlignment="Left" x:DataType="inventoryVm:BackpackViewModel" DataContext="{Binding Backpack, DataType=inventoryVm:InventoryViewModel}">
                         <Border Padding="6"
                                 HorizontalAlignment="Left"
                                 CornerRadius="6"
@@ -725,7 +726,7 @@
                 <!-- ===== Resources: keys and consumables the stash keeps (keysList), laid out like the game's tab.
                      Type an amount into a slot; changes are written to the stash file when the character is saved. ===== -->
                 <TabItem Header="Resources">
-                    <StackPanel x:DataType="inventoryVm:ResourcesViewModel" DataContext="{ReflectionBinding Resources}">
+                    <StackPanel x:DataType="inventoryVm:ResourcesViewModel" DataContext="{Binding Resources, DataType=inventoryVm:InventoryViewModel}">
                         <Border Padding="6"
                                 CornerRadius="6"
                                 BorderThickness="1"
@@ -853,7 +854,7 @@
                 <!-- ===== Woven echoes: the echoes of the stash's Woven Echoes tab (wovenEchoesList), laid out like that tab. Type an amount into an
                      echo to add it, 0 removes it; changes are written to the stash file when the character is saved. ===== -->
                 <TabItem Header="Woven echoes">
-                    <StackPanel x:DataType="inventoryVm:WovenEchoesViewModel" DataContext="{ReflectionBinding WovenEchoes}">
+                    <StackPanel x:DataType="inventoryVm:WovenEchoesViewModel" DataContext="{Binding WovenEchoes, DataType=inventoryVm:InventoryViewModel}">
                         <!-- Laid out like the game's tab: Encounters on top, Bosses, Crafting and Auras below. -->
                         <Border Padding="6"
                                 HorizontalAlignment="Left"

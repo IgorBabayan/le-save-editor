@@ -152,7 +152,7 @@ public sealed class LinuxDesktopEntryService : IDesktopEntryService
 
     /// <summary>
     /// The <c>Exec</c> value of the running editor: the AppImage when started from one, the apphost of the
-    /// self-contained release, or <c>dotnet LE.SaveEditor.dll</c> in a framework-dependent (development) run.
+    /// native release, or <c>dotnet LE.SaveEditor.dll</c> in a framework-dependent (development) run.
     /// </summary>
     public static string BuildExecCommand(string? appImage, string? processPath, string? entryAssemblyPath)
     {
@@ -302,5 +302,14 @@ public sealed class LinuxDesktopEntryService : IDesktopEntryService
         BuildExecCommand(
             Environment.GetEnvironmentVariable("APPIMAGE"),
             Environment.ProcessPath,
-            Assembly.GetEntryAssembly()?.Location);
+            GetEntryAssemblyPath());
+
+    /// <summary>
+    /// <c>LE.SaveEditor.dll</c> next to the editor, for a run started by <c>dotnet</c>. Not <c>Assembly.Location</c>:
+    /// that is empty in the released editor (compiled ahead of time, see <c>PublishAot</c>), which has no such file.
+    /// </summary>
+    private static string? GetEntryAssemblyPath() =>
+        Assembly.GetEntryAssembly()?.GetName().Name is { Length: > 0 } name
+            ? Path.Combine(AppContext.BaseDirectory, name + ".dll")
+            : null;
 }

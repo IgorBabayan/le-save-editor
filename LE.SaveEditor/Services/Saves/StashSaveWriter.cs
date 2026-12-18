@@ -195,7 +195,7 @@ public sealed class StashSaveWriter : IStashSaveWriter
         foreach (var (key, quantity) in changes)
         {
             if (quantity > 0 && !written.Contains(key))
-                array.Add(create(key, quantity));
+                array.AddNode(create(key, quantity));
         }
     }
 
@@ -260,9 +260,9 @@ public sealed class StashSaveWriter : IStashSaveWriter
 
         var data = new JsonArray(ItemDataReader.Version6);
         foreach (var b in id)
-            data.Add((int)b);
-        data.Add((int)key.Kind);
-        data.Add(key.SubTypeId);
+            data.AddNode((int)b);
+        data.AddNode((int)key.Kind);
+        data.AddNode(key.SubTypeId);
 
         return new JsonObject
         {
@@ -378,7 +378,7 @@ public sealed class StashSaveWriter : IStashSaveWriter
         foreach (var (id, quantity) in changes.OrderBy(c => c.Key))
         {
             if (quantity > 0 && !written.Contains(id))
-                list.Add(WovenEchoData.CreateEntry(id, quantity));
+                list.AddNode(WovenEchoData.CreateEntry(id, quantity));
         }
 
         return true;
@@ -409,7 +409,7 @@ public sealed class StashSaveWriter : IStashSaveWriter
         }
 
         foreach (var id in missing)
-            list.Add(id);
+            list.AddNode(id);
         return true;
     }
 

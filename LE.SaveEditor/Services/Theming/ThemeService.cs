@@ -1,8 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
+using LE.SaveEditor.Themes.Colors;
 
 namespace LE.SaveEditor.Services.Theming;
 
@@ -55,12 +55,20 @@ public sealed class ThemeService : IThemeService
         if (!_cache.TryGetValue(theme, out var palette))
         {
             // Loaded once per theme; every later switch reuses the same dictionary.
-            palette = (IResourceDictionary)AvaloniaXamlLoader.Load(new Uri($"{PaletteFolder}{theme}.axaml"));
+            palette = CreatePalette(theme);
             _cache[theme] = palette;
         }
 
         return palette;
     }
+
+    /// <summary>The palette of <c>Themes/Colors/&lt;theme&gt;.axaml</c>; an unknown theme gets the default one.</summary>
+    private static IResourceDictionary CreatePalette(AppTheme theme) => theme switch
+    {
+        AppTheme.DefaultLight => new DefaultLightPalette(),
+        AppTheme.NightOwl => new NightOwlPalette(),
+        _ => new DefaultNightPalette()
+    };
 
     private bool IsPalette(IResourceProvider dictionary) =>
         dictionary is ResourceInclude { Source: { } source } && source.OriginalString.StartsWith(PaletteFolder, StringComparison.OrdinalIgnoreCase)
