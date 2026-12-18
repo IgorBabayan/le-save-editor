@@ -171,7 +171,7 @@
                     -->
                     <ToggleButton x:Name="NotificationsButton"
                                   x:DataType="notificationsVm:NotificationCenterViewModel"
-                                  DataContext="{ReflectionBinding NotificationCenter}"
+                                  DataContext="{Binding NotificationCenter, DataType=shellVm:MainViewModel}"
                                   Theme="{StaticResource TitleBarToggleButtonStyle}"
                                   ToolTip.Tip="{Binding BellToolTip}"
                                   IsChecked="{Binding IsOpen, Mode=TwoWay}"
@@ -184,7 +184,7 @@
 
                     <Popup x:Name="NotificationsPopup"
                            x:DataType="notificationsVm:NotificationCenterViewModel"
-                           DataContext="{ReflectionBinding NotificationCenter}"
+                           DataContext="{Binding NotificationCenter, DataType=shellVm:MainViewModel}"
                            PlacementTarget="{Binding #NotificationsButton}"
                            Placement="BottomEdgeAlignedRight"
                            HorizontalOffset="8"

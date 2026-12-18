@@ -54,7 +54,7 @@
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}" />
             <!-- Group titles (GroupedRows) are disabled rows: neither selectable nor highlighted. -->
-            <Setter Property="IsEnabled" Value="{ReflectionBinding Converter={x:Static converters:ValueConverters.IsNotGroupHeader}}" />
+            <Setter Property="IsEnabled" Value="{Binding DataType=x:Object, Converter={x:Static converters:ValueConverters.IsNotGroupHeader}}" />
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Name="Bd"

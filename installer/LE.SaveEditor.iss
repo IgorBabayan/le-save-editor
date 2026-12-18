@@ -1,7 +1,7 @@
 ; Inno Setup script for LE Save Editor.
 ; Built by .github/workflows/release-installer.yml, which passes:
 ;   /DAppVersion=x.y.z  /DSourceDir=<publish folder>  /DOutputDir=<output folder>
-; Local build example (after `dotnet publish -c Release -r win-x64 --self-contained -o publish`):
+; Local build example (after `dotnet publish LE.SaveEditor -c Release -r win-x64 -o publish`, a Native AOT publish):
 ;   iscc /DAppVersion=0.1.0 /DSourceDir=..\publish /DOutputDir=..\dist installer\LE.SaveEditor.iss
 
 #ifndef AppVersion
@@ -56,6 +56,15 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+; Releases before Native AOT installed the .NET runtime and the editor's assemblies next to the exe (about 200 files).
+; The native editor needs none of them: an update removes them, then [Files] installs the few native libraries again.
+; Tools\LE.SaveEditor.DB (the database generator still has its own .NET runtime) is not touched.
+[InstallDelete]
+Type: files; Name: "{app}\*.dll"
+Type: files; Name: "{app}\LE.SaveEditor.deps.json"
+Type: files; Name: "{app}\LE.SaveEditor.runtimeconfig.json"
+Type: files; Name: "{app}\createdump.exe"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

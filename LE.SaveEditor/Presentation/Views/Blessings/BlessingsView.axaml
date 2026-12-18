@@ -170,7 +170,7 @@
                     Padding="16,12"
                     VerticalAlignment="Top"
                     Theme="{StaticResource InventorySectionBorderStyle}">
-                <StackPanel x:DataType="blessingsVm:BlessingEchoViewModel" DataContext="{ReflectionBinding SelectedEcho}">
+                <StackPanel x:DataType="blessingsVm:BlessingEchoViewModel" DataContext="{Binding SelectedEcho, DataType=blessingsVm:BlessingsViewModel}">
                     <!-- Header: timeline name and level, revert / remove actions. -->
                     <Grid>
                         <Grid.ColumnDefinitions>

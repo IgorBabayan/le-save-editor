@@ -76,10 +76,10 @@ public static class WovenEchoData
 
         var data = new JsonArray(ItemDataReader.Version6);
         foreach (var b in id)
-            data.Add((int)b);
-        data.Add(WovenEcho.BaseTypeId);
-        data.Add(0);
-        data.Add(echoId);
+            data.AddNode((int)b);
+        data.AddNode(WovenEcho.BaseTypeId);
+        data.AddNode(0);
+        data.AddNode(echoId);
 
         return new JsonObject
         {

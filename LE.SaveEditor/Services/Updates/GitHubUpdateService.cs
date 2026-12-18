@@ -34,11 +34,6 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
     internal static readonly Uri LatestReleasePageUri =
         new($"https://github.com/{Owner}/{Repository}/releases/latest");
 
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
-    };
-
     private static readonly string DefaultDownloadFolder =
         Path.Combine(Path.GetTempPath(), "LE.SaveEditor", "Updates");
 
@@ -148,7 +143,7 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
         response.EnsureSuccessStatusCode();
 
         await using var json = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        var release = await JsonSerializer.DeserializeAsync<ReleaseDto>(json, SerializerOptions, cancellationToken)
+        var release = await JsonSerializer.DeserializeAsync(json, GitHubJsonContext.Default.ReleaseDto, cancellationToken)
             .ConfigureAwait(false);
 
         if (release is null || release.Draft || release.Prerelease || !TryParseVersion(release.TagName, out var latest))
@@ -440,14 +435,14 @@ public sealed class GitHubUpdateService : IUpdateService, IDisposable
 
     // ===== GitHub API payload (only the fields we use) =====
 
-    private sealed record ReleaseDto(
+    internal sealed record ReleaseDto(
         string? TagName,
         string? HtmlUrl,
         bool Draft,
         bool Prerelease,
         IReadOnlyList<AssetDto>? Assets);
 
-    private sealed record AssetDto(
+    internal sealed record AssetDto(
         string? Name,
         string? BrowserDownloadUrl,
         long Size,

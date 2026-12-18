@@ -38,6 +38,40 @@ public class CharacterSaveParserTests
         Assert.Equal(2026, save.LastPlayed.Value.Year);
     }
 
+    /// <summary>The generated serializer (SaveJsonContext) is as lenient as the reflection-based one it replaced.</summary>
+    [Fact]
+    public void Parse_AcceptsTrailingCommasAndComments()
+    {
+        var save = _parser.Parse("slot", """
+            EPOCH{
+              // written by hand
+              "characterName": "Hero", /* inline */
+              "level": 5,
+            }
+            """);
+
+        Assert.Equal("Hero", save.CharacterName);
+        Assert.Equal(5, save.Level);
+    }
+
+    [Fact]
+    public void Parse_UnreadableLastPlayed_DoesNotFailTheSave()
+    {
+        var save = _parser.Parse("slot", """EPOCH{"characterName":"Hero","lastPlayed":"not a date"}""");
+
+        Assert.Equal("Hero", save.CharacterName);
+        Assert.Null(save.LastPlayed);
+    }
+
+    [Fact]
+    public void Parse_PropertyNamesAreCaseSensitiveLikeTheGame()
+    {
+        var save = _parser.Parse("slot", """EPOCH{"CharacterName":"Other","characterName":"Hero","Level":9}""");
+
+        Assert.Equal("Hero", save.CharacterName);
+        Assert.Equal(0, save.Level);
+    }
+
     [Fact]
     public void Parse_SkipsInvalidSavedItemsButKeepsFileIndex()
     {

@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Avalonia.Threading;
 
 namespace LE.SaveEditor.Services.Notifications;
@@ -15,12 +14,6 @@ public sealed class JsonNotificationService : INotificationService, IDisposable
 {
     /// <summary>Oldest notifications are dropped beyond this count.</summary>
     private const int MaxNotifications = 200;
-
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() }
-    };
 
     private readonly string _filePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -175,7 +168,7 @@ public sealed class JsonNotificationService : INotificationService, IDisposable
     /// </summary>
     private void Persist()
     {
-        var json = JsonSerializer.Serialize(_notifications, SerializerOptions);
+        var json = JsonSerializer.Serialize(_notifications, AppDataJsonContext.Default.ObservableCollectionNotification);
         _pendingWrite = _pendingWrite.ContinueWith(_ => Write(json), CancellationToken.None,
             TaskContinuationOptions.None, TaskScheduler.Default);
     }
@@ -218,7 +211,7 @@ public sealed class JsonNotificationService : INotificationService, IDisposable
             if (!File.Exists(_filePath))
                 return [];
 
-            return JsonSerializer.Deserialize<List<Notification>>(File.ReadAllText(_filePath), SerializerOptions)?
+            return JsonSerializer.Deserialize(File.ReadAllText(_filePath), AppDataJsonContext.Default.ListNotification)?
                        .Where(n => !string.IsNullOrWhiteSpace(n.Title))
                        .ToList()
                    ?? [];

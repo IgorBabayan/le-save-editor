@@ -20,6 +20,24 @@
         <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
     </PropertyGroup>
 
+    <!--
+        Native AOT: `dotnet publish -r <rid>` compiles the editor to machine code (no JIT, no .NET runtime to load), so it
+        starts faster and uses less memory. Build, run, debug and the unit tests still use the normal runtime.
+        A publish must run on the system it targets (Windows needs the MSVC build tools, Linux needs clang and zlib).
+    -->
+    <PropertyGroup>
+        <PublishAot>true</PublishAot>
+        <!-- Favor fast code over a small executable. -->
+        <OptimizationPreference>Speed</OptimizationPreference>
+        <!-- Native debug symbols (.pdb / .dbg) are not shipped. -->
+        <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+        <!--
+            Code that needs reflection or a JIT works in a normal build but breaks in the published editor, so it must
+            not compile: JSON goes through a JsonSerializerContext, XAML through compiled bindings.
+        -->
+        <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL2057;IL2067;IL2070;IL2072;IL2075;IL2087;IL2091;IL3000;IL3001;IL3002;IL3050</WarningsAsErrors>
+    </PropertyGroup>
+
     <ItemGroup>
       <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
       <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
@@ -37,6 +55,11 @@
 
     <ItemGroup>
       <AvaloniaResource Include="App.ico" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <!-- The unit tests check the generated JSON serializers (JsonSerializerContext classes), which are internal. -->
+      <InternalsVisibleTo Include="LE.SaveEditor.Tests" />
     </ItemGroup>
 
     <!--

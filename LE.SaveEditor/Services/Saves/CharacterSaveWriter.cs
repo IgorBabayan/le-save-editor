@@ -157,11 +157,11 @@ public sealed partial class CharacterSaveWriter(ICharacterSaveParser parser) : I
 
             var entryObject = (JsonObject)entry!;
             Update(entryObject, update.Original!, update.Replacement);
-            savedItems.Add(entryObject);
+            savedItems.AddNode(entryObject);
         }
 
         foreach (var item in added)
-            savedItems.Add(CreateEntry(item));
+            savedItems.AddNode(CreateEntry(item));
     }
 
     /// <summary>
@@ -175,7 +175,7 @@ public sealed partial class CharacterSaveWriter(ICharacterSaveParser parser) : I
 
         var array = new JsonArray();
         foreach (var scene in scenes.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.Ordinal))
-            array.Add(scene);
+            array.AddNode(scene);
 
         root["unlockedWaypointScenes"] = array;
     }
@@ -222,7 +222,7 @@ public sealed partial class CharacterSaveWriter(ICharacterSaveParser parser) : I
     {
         var array = new JsonArray();
         foreach (var b in data)
-            array.Add((int)b);
+            array.AddNode((int)b);
         return array;
     }
 

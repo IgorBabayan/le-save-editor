@@ -136,7 +136,8 @@ public sealed partial class WovenEchoesViewModel : ViewModelBase, IDisposable
 }
 
 /// <summary>One woven echo of the "Woven echoes" section: its icon, name, description and the amount the stash holds.</summary>
-public sealed partial class WovenEchoSlotViewModel(int id, WovenEcho? echo, IIconProvider iconProvider) : ObservableObject
+public sealed partial class WovenEchoSlotViewModel(int id, WovenEcho? echo, IIconProvider iconProvider)
+    : ObservableObject, IStashSlotViewModel
 {
     /// <summary>The echo's <c>subTypeID</c> (item type 107).</summary>
     public int Id { get; } = id;
